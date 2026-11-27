@@ -1,3 +1,3 @@
 export * from "./HistoryFilters";
-export * from "./HistoryStore";
+export * from "./HistoryStoreV2";
 export * from "./DemoHistoryStore";

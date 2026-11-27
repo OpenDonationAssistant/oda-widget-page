@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
 import {
-  AddHistoryItemApiAddHistoryItemCommand,
+  AddHistoryItemCommand,
   addHistoryItem,
 } from "@opendonationassistant/history-service";
 import { reportError, reportStarted } from "../worker-status";
@@ -152,7 +152,7 @@ function handleDonation(
     `DonationAlerts donation: ${payment.amount_in_user_currency} RUB from ${payment.username}`,
   );
 
-  const command: AddHistoryItemApiAddHistoryItemCommand = {
+  const command: AddHistoryItemCommand = {
     recipientId,
     amount: {
       minor: 0,

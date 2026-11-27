@@ -7,7 +7,10 @@ import { useLoaderData } from "react-router";
 import { WidgetData } from "../../types/WidgetData";
 import { publish } from "../../socket";
 import SongIcon from "../../icons/SongIcon";
-import { HistoryItem, HistoryStoreContext } from "../../stores/history";
+import {
+  HistoryItem,
+  useHistoryStore,
+} from "../../stores/history";
 import ReelIcon from "../../icons/ReelIcon";
 import RunIcon from "../../icons/RunIcon";
 import BoostyIcon from "../../icons/BoostyIcon";
@@ -36,7 +39,7 @@ function interruptAlert(conf: any) {
 const Description = observer(({ item }: { item: HistoryItem }) => {
   const { t } = useTranslation();
   const { conf } = useLoaderData() as WidgetData;
-  const historyStore = useContext(HistoryStoreContext);
+  const { store } = useHistoryStore();
   const settings = useContext(HistoryWidgetSettingsContenxt);
 
   let message;
@@ -111,7 +114,7 @@ const Description = observer(({ item }: { item: HistoryItem }) => {
             {!item.active && (
               <SubActionButton
                 onClick={() => {
-                  historyStore?.alert(item);
+                  store.alert(item);
                 }}
                 icon={<span className="material-symbols-sharp">replay</span>}
               >
@@ -133,9 +136,7 @@ function getGroupedHeader(
   t: TFunction,
 ): ReactNode {
   const count = items.length;
-  const nicknames = items.map(
-    (item) => item.nickname ?? t("common-anonymous"),
-  );
+  const nicknames = items.map((item) => item.nickname ?? t("common-anonymous"));
 
   switch (event) {
     case "follow":
@@ -159,7 +160,7 @@ function getGroupedHeader(
             className={classes.title}
             style={{ fontSize: `${settings.nicknameFontSize.value}px` }}
           >
-            <span>{t("history-item-followers", { count })}{" "}</span>
+            <span>{t("history-item-followers", { count })} </span>
             <span className={`${classes.levelname}`}>
               {nicknames.join(", ")}
             </span>
@@ -186,7 +187,7 @@ function getGroupedHeader(
             className={classes.title}
             style={{ fontSize: `${settings.nicknameFontSize.value}px` }}
           >
-            <span>{t("history-item-raided")}{" "}</span>
+            <span>{t("history-item-raided")} </span>
             <span
               className={`${classes.levelname}`}
               style={{ color: "var(--oda-primary-color)" }}
@@ -218,7 +219,7 @@ function getGroupedHeader(
             className={classes.title}
             style={{ fontSize: `${settings.nicknameFontSize.value}px` }}
           >
-            <span>{t("history-item-subscribers", { count })}{" "}</span>
+            <span>{t("history-item-subscribers", { count })} </span>
             <span className={`${classes.levelname}`}>
               {nicknames.join(", ")}
             </span>

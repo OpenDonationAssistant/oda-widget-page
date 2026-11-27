@@ -1,7 +1,13 @@
+/**
+ * @jest-environment node
+ */
 import {
   defaultHistoryFilters,
+  HISTORY_FILTER_DEFINITIONS,
   HistoryFilters,
+  HistoryFilterFlag,
   historyPeriodStart,
+  historyQueryFilters,
   matchesHistoryFilters,
 } from "./HistoryFilters";
 
@@ -35,18 +41,18 @@ describe("historyPeriodStart", () => {
 
   it("returns a sliding window for a custom amount and unit", () => {
     expect(
-      historyPeriodStart("custom", { amount: 6, unit: "hour" }, now)?.getTime(),
+      historyPeriodStart(undefined, { amount: 6, unit: "hour" }, now)?.getTime(),
     ).toBe(now.getTime() - HOUR * 6);
     expect(
-      historyPeriodStart("custom", { amount: 2, unit: "week" }, now)?.getTime(),
+      historyPeriodStart(undefined, { amount: 2, unit: "week" }, now)?.getTime(),
     ).toBe(now.getTime() - DAY * 14);
     expect(
-      historyPeriodStart("custom", { amount: 3, unit: "month" }, now)?.getTime(),
+      historyPeriodStart(undefined, { amount: 3, unit: "month" }, now)?.getTime(),
     ).toBe(now.getTime() - DAY * 90);
   });
 
   it("returns null for a custom period without a value", () => {
-    expect(historyPeriodStart("custom", undefined, now)).toBeNull();
+    expect(historyPeriodStart(undefined, undefined, now)).toBeNull();
   });
 });
 
@@ -96,7 +102,7 @@ describe("matchesHistoryFilters", () => {
 
   it("hides events outside of a custom period", () => {
     const customFilters = withFilters({
-      period: "custom",
+      period: undefined,
       customPeriod: { amount: 12, unit: "hour" },
     });
     expect(
@@ -135,5 +141,37 @@ describe("matchesHistoryFilters", () => {
         now,
       ),
     ).toBe(true);
+  });
+});
+
+describe("historyQueryFilters", () => {
+  function onlyFlags(enabled: HistoryFilterFlag[]): HistoryFilters {
+    const filters = withFilters();
+    for (const definition of HISTORY_FILTER_DEFINITIONS) {
+      filters[definition.key] = enabled.includes(definition.key);
+    }
+    return filters;
+  }
+
+  it("collects only the systems and events enabled by the flags", () => {
+    expect(
+      historyQueryFilters(
+        onlyFlags([
+          "showDonationAlerts",
+          "showTwitchRaids",
+          "showVKLiveSubs",
+        ]),
+      ),
+    ).toEqual({
+      events: ["payment", "raid", "subscription"],
+      systems: ["DonationAlerts", "Twitch", "VKLive"],
+    });
+  });
+
+  it("returns empty lists when every flag is disabled", () => {
+    expect(historyQueryFilters(onlyFlags([]))).toEqual({
+      events: [],
+      systems: [],
+    });
   });
 });

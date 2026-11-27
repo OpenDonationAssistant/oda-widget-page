@@ -17,6 +17,10 @@ import {
   deregister as deregisterDonateXHandler,
 } from "./handlers/donatex-shim";
 import {
+  register as registerHistoryHandler,
+  deregister as deregisterHistoryHandler,
+} from "./handlers/history";
+import {
   register as registerKickChatHandler,
   deregister as deregisterKickChatHandler,
 } from "./handlers/kick-chat";
@@ -44,19 +48,14 @@ import {
 import { register as registerWidgetsHandler } from "./handlers/widgets";
 import { register as registerWorkerStatusHandler } from "./worker-status";
 import { onStatusChange } from "./worker-status";
-import {
-  isFeatureEnabled,
-  SW_DONATIONS_FEATURE,
-  type Feature,
-} from "../../shared/features";
+import type { Feature } from "../../shared/features";
 import type { WorkerProgressMessage, WorkerProgressStage } from "./types";
-import { DefaultEventBus } from "../../bus/EventBus";
+import { DefaultEventBus, Event, type Variable } from "../../bus/EventBus";
 import { DefaultEmotesStore } from "../../stores/EmotesStore";
 import { availableTokens, hasLinkedToken, type TokenDto } from "./systems";
 import type { MessageListener, WorkerMessageEvent } from "./messaging";
 import { log } from "./handlers/log";
 
-/** Shared worker scope — cast from the generic `self`. */
 const swScope = self as unknown as SharedWorkerGlobalScope;
 
 const ports = new Set<MessagePort>();
@@ -94,7 +93,6 @@ swScope.onconnect = (event: MessageEvent) => {
 
 let connected = false;
 let recipientId = "unknown";
-let donationsEnabled = false;
 const tokens = new Map<String, String>();
 let eventbus: DefaultEventBus | null = null;
 let emotesStore: DefaultEmotesStore | null = null;
@@ -132,14 +130,6 @@ function checkHandlersReady() {
   }
 }
 
-/**
- * Register handlers that can be deregistered and re-registered with a
- * (possibly new) token. Event bus and emotes store are reused, so the
- * handlers keep feeding events into the same bus after a reload.
- *
- * A handler is only registered — and only waited on for status updates —
- * when the recipient has a linked token for its system.
- */
 async function registerHandlers(token: string, recipientId: string) {
   expectedHandlers.clear();
   startedHandlers.clear();
@@ -150,15 +140,10 @@ async function registerHandlers(token: string, recipientId: string) {
 
   expectedHandlers.add("ODA");
   registerCoreHandlers(token, recipientId, currentTokens, hasSystem);
-  if (donationsEnabled) {
-    registerDonationHandlers(token, recipientId, currentTokens, hasSystem);
-  }
+  registerDonationHandlers(token, recipientId, currentTokens, hasSystem);
+  registerHistoryHandler(token, recipientId, eventbus!, broadcast);
 }
 
-/**
- * Chat handlers (gated on a linked token) plus the widgets handler, which is
- * always registered.
- */
 function registerCoreHandlers(
   token: string,
   recipientId: string,
@@ -222,10 +207,6 @@ function registerCoreHandlers(
   registerWidgetsHandler(token, recipientId, addMessageListener);
 }
 
-/**
- * Donation handlers — only registered when SW_DONATIONS is enabled and the
- * system has a linked token.
- */
 function registerDonationHandlers(
   token: string,
   recipientId: string,
@@ -235,7 +216,8 @@ function registerDonationHandlers(
   const registrations: Array<[string, () => void]> = [
     [
       "StreamElements",
-      () => registerStreamElementsHandler(token, recipientId, eventbus!, tokens),
+      () =>
+        registerStreamElementsHandler(token, recipientId, eventbus!, tokens),
     ],
     [
       "DonationAlerts",
@@ -262,12 +244,10 @@ function registerDonationHandlers(
   }
 }
 
-/** Deregister all handlers that support it. */
 function deregisterHandlers() {
   deregisterCoreHandlers();
-  if (donationsEnabled) {
-    deregisterDonationHandlers();
-  }
+  deregisterDonationHandlers();
+  deregisterHistoryHandler();
 }
 
 function deregisterCoreHandlers() {
@@ -286,18 +266,11 @@ function deregisterDonationHandlers() {
   deregisterUnofficialDonationAlertsHandler();
 }
 
-// ── Per-handler reload ──────────────────────────────────────────────
-//
-// Maps the handler name reported by `reportError` (and shown in the
-// ConnectionErrorsPanel) to its register/deregister pair, so a single
-// failed handler can be restarted without tearing down the others.
-
 type HandlerPair = {
   register: () => void;
   deregister: () => void;
 };
 
-/** Restart a single handler by its reported name. */
 async function reloadHandler(handler: string, token: string) {
   const freshTokens = await availableTokens(token);
   currentTokens = freshTokens;
@@ -348,11 +321,17 @@ async function reloadHandler(handler: string, token: string) {
     },
     StreamElements: {
       register: () =>
-        registerStreamElementsHandler(token, recipientId, eventbus!, freshTokens),
+        registerStreamElementsHandler(
+          token,
+          recipientId,
+          eventbus!,
+          freshTokens,
+        ),
       deregister: deregisterStreamElementsHandler,
     },
     DonationAlerts: {
-      register: () => registerDonationAlertsHandler(token, recipientId, freshTokens),
+      register: () =>
+        registerDonationAlertsHandler(token, recipientId, freshTokens),
       deregister: deregisterDonationAlertsHandler,
     },
     DonatePay: {
@@ -360,12 +339,17 @@ async function reloadHandler(handler: string, token: string) {
       deregister: deregisterDonatePayHandler,
     },
     "DonatePay.eu": {
-      register: () => registerDonatePayEuHandler(token, recipientId, freshTokens),
+      register: () =>
+        registerDonatePayEuHandler(token, recipientId, freshTokens),
       deregister: deregisterDonatePayEuHandler,
     },
     UnofficialDonationAlerts: {
       register: () =>
-        registerUnofficialDonationAlertsHandler(token, recipientId, freshTokens),
+        registerUnofficialDonationAlertsHandler(
+          token,
+          recipientId,
+          freshTokens,
+        ),
       deregister: deregisterUnofficialDonationAlertsHandler,
     },
     DonateX: {
@@ -397,7 +381,6 @@ addMessageListener((event: WorkerMessageEvent) => {
   tokens.set(recipientId, token);
 
   const features = (info.features ?? []) as Feature[];
-  donationsEnabled = isFeatureEnabled(features, SW_DONATIONS_FEATURE);
 
   // One-time handlers — registered once, never duplicated on reload.
   // The log handler must be registered before any log() call so the SW_LOGS
@@ -406,17 +389,9 @@ addMessageListener((event: WorkerMessageEvent) => {
   registerWorkerStatusHandler(addMessageListener);
 
   log("INFO", "main worker received USER_AUTHORIZED");
-  log("INFO",
-    `SW_DONATIONS ${donationsEnabled ? "enabled" : "disabled"} — donation handlers ${donationsEnabled ? "will" : "will not"} be registered`,
-  );
 
   broadcastProgress("eventbus", 20, "Connecting to event bus...");
-  eventbus = new DefaultEventBus(
-    token,
-    recipientId,
-    broadcast,
-    addMessageListener,
-  );
+  eventbus = new DefaultEventBus(token, recipientId, broadcast);
   emotesStore = new DefaultEmotesStore({
     onEmotesLoaded: (urls) => {
       broadcast({ type: "EMOTES_LOADED", urls });
@@ -457,11 +432,17 @@ addMessageListener((event: WorkerMessageEvent) => {
   event.port.postMessage(currentProgress);
 });
 
-// ── Handler readiness tracking ──────────────────────────────────────
-//
-// Each chat/donation handler calls reportStarted() on successful
-// connection. We listen for those events and track progress toward the
-// "ready" state where all expected handlers are connected.
+addMessageListener((event: WorkerMessageEvent) => {
+  const data = event.data as
+    | { type?: unknown; eventType?: unknown; variables?: unknown }
+    | undefined;
+  if (!data || data.type !== "PUBLISH_EVENT") return;
+  if (!eventbus || typeof data.eventType !== "string") return;
+  const variables = Array.isArray(data.variables)
+    ? (data.variables as Variable[])
+    : [];
+  eventbus.push(new Event(data.eventType, variables));
+});
 
 onStatusChange((message) => {
   broadcast({ type: "WORKER_STATUS_CHANGED", status: message });

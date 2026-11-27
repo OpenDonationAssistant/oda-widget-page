@@ -1,7 +1,6 @@
 import type { Feature } from "../../shared/features";
 import type { WorkerStatusMessage } from "./worker-status";
 
-/** Messages the main thread sends to the service worker. */
 export interface LogRecord {
   level: string;
   messages: string;
@@ -36,13 +35,11 @@ export interface WorkerStatusChangedMessage {
   status: WorkerStatusMessage;
 }
 
-/** OTEL-compliant log attribute. */
 export interface OtelAttribute {
   key: string;
   value: { stringValue: string };
 }
 
-/** A single OTLP log record. */
 export interface OtelLogRecord {
   timeUnixNano: string;
   severityText: string;
@@ -50,7 +47,6 @@ export interface OtelLogRecord {
   attributes: OtelAttribute[];
 }
 
-/** OTLP resource log envelope. */
 export interface OtelResourceLogs {
   resourceLogs: {
     resource: {

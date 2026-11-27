@@ -45,7 +45,7 @@ oda-widget-page/
 | `createBrowserRouter` | call | `src/index.tsx` | — | Route table (config + ~26 widget routes) |
 | `widgetSettingsLoader` | fn | `src/index.tsx` | all routes | Auth + widget settings fetch per route |
 | `WidgetWrapper` | component | `src/WidgetWrapper.tsx` | widget routes | Socket subscribe/publish shell for embedded widgets |
-| `auth()` / `separateWidgetAuth()` | fn | `src/auth.ts` | loaders | OAuth session, token in localStorage |
+| `auth()` | fn | `src/auth.ts` | loaders | OAuth session, token in localStorage |
 | `sendMessageToWorker` | fn | `src/worker.ts` | many | SharedWorker port singleton |
 | `registerEmoteCacheWorker` | fn | `src/emoteCacheWorker.ts` | index.tsx | SW registration + emote forwarding |
 | `DefaultEventBus` | class | `src/bus/EventBus.ts` | widgets | Event pub/sub |
@@ -95,7 +95,7 @@ npx tsc --noEmit             # the REAL typecheck — build tolerates TS errors
 ```
 
 ## AUTH
-OTP-exchange + refresh-token flow (`src/auth.ts`, `src/pages/Login/Login.tsx`). Tokens in `localStorage`: `access-token`, `refresh-token`, per-widget `{widgetId}-access-token`. `?separateSession` query param gives a widget an isolated auth session. Worker learns the user via `USER_AUTHORIZED` postMessage.
+OTP-exchange + refresh-token flow (`src/auth.ts`, `src/pages/Login/Login.tsx`). Tokens in `localStorage`: `access-token`, `refresh-token`. Worker learns the user via `USER_AUTHORIZED` postMessage.
 
 ## NOTES
 - **End-to-end specs live in the sibling repo `oda-e2e`** (`tests/console/`, shared helpers in `support/`); this repo hosts no Playwright suite.
@@ -103,7 +103,7 @@ OTP-exchange + refresh-token flow (`src/auth.ts`, `src/pages/Login/Login.tsx`). 
 - `npm run build` does NOT regenerate workers — only `prebuild` does. A raw `react-scripts build` ships stale workers. If you edit `src/sw/` or add a `REACT_APP_*` var used in a worker, run `npm run build-worker` (dev) or `npm run build`.
 - `EventBus` (`src/bus/EventBus.ts`) persists events to IndexedDB and relays via STOMP.
 - i18n fallback language is `ru`; most UI strings are Russian. Locale JSON in `src/locales/`.
-- Donation handlers in `src/sw/logger-worker/handlers/` register only when the `SW_DONATIONS` feature flag is enabled (`src/shared/features.ts`).
+- Donation handlers in `src/sw/logger-worker/handlers/` always register for every linked token (the `SW_DONATIONS` flag was removed).
 - `eslint.config.js` references `src/videoplayer.js` in `globalIgnores` — file does not exist (stale).
 - Storybook stories are colocated with widgets/components as `*.stories.tsx`; example/tutorial stories were removed.
 - `AuctionWidgetPage.tsx` imports a demo store (commented-out real store) — production risk.

@@ -8,18 +8,10 @@ import type {
   WorkerMessageEvent,
 } from "../messaging";
 
-// ── Configuration ───────────────────────────────────────────────────
-
-// Endpoint comes from the build-time environment, with a fallback to the
-// production gateway.
 const WIDGET_API_ENDPOINT =
   process.env.REACT_APP_WIDGET_API_ENDPOINT ?? "https://api.oda.digital";
 
-// ── State ──────────────────────────────────────────────────────────
-
 let widgets: WidgetDto[] = [];
-
-// ── Accessors (for other handlers) ─────────────────────────────────
 
 export function getWidgets(): WidgetDto[] {
   return widgets;
@@ -28,8 +20,6 @@ export function getWidgets(): WidgetDto[] {
 export function getWidget(id: string): WidgetDto | undefined {
   return widgets.find((w) => w.id === id);
 }
-
-// ── Registration ────────────────────────────────────────────────────
 
 export function register(
   token: string,

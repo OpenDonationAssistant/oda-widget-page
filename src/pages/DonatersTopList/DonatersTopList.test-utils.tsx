@@ -1,7 +1,7 @@
 import { CSSProperties, FC, ReactNode } from "react";
 import { AuthProvider } from "../../contexts/AuthContext";
 import type { AbstractDonatersListStore } from "./DonatersListStore";
-import type { HistoryStore } from "../../stores/history";
+import type { History, HistoryItem } from "../../stores/history";
 
 /* ------------------------------------------------------------------ */
 /*  Mock helpers for DonatersTopList settings, stores & history        */
@@ -236,107 +236,78 @@ export function createEmptyTopListStore(): AbstractDonatersListStore {
   return { list: [] };
 }
 
-export function createMockHistoryItems() {
+export interface MockHistoryItemOverrides {
+  id?: string;
+  nickname?: string;
+  amount?: number;
+  currency?: string;
+  timestamp?: Date;
+  system?: string;
+  message?: string;
+}
+
+/**
+ * Builds a single complete `HistoryItem`. Every required field is filled so the
+ * object can be passed to components that expect a real `History`/`HistoryItem`.
+ */
+export function createMockHistoryItem(
+  overrides?: MockHistoryItemOverrides,
+): HistoryItem {
+  const o = overrides ?? {};
+  const id = o.id ?? "h-mock";
+  return {
+    recipientId: "recipient",
+    id,
+    originId: id,
+    amount: { major: o.amount ?? 100, minor: 0, currency: o.currency ?? "RUB" },
+    nickname: o.nickname ?? "mock-donater",
+    system: o.system ?? "ODA",
+    event: "payment",
+    count: 0,
+    levelName: "",
+    goals: [],
+    rouletteResults: [],
+    message: o.message ?? "",
+    attachments: [],
+    actions: [],
+    timestamp: o.timestamp ?? new Date(),
+    date: "",
+    time: "",
+    active: false,
+    lastModified: "",
+  };
+}
+
+export function createMockHistoryItems(): HistoryItem[] {
   return [
-    {
+    createMockHistoryItem({
       id: "h-1",
-      originId: "h-1",
-      amount: { major: 500, minor: 0, currency: "RUB" },
       nickname: "recent-donater-1",
+      amount: 500,
       system: "ODA",
-      event: "payment",
-      count: 0,
-      levelName: "",
-      goals: [],
-      rouletteResults: [],
       message: "Great stream!",
-      attachments: [],
-      actions: [],
-      timestamp: new Date(),
-      date: "",
-      time: "",
-      active: false,
-    },
-    {
+    }),
+    createMockHistoryItem({
       id: "h-2",
-      originId: "h-2",
-      amount: { major: 1500, minor: 0, currency: "RUB" },
       nickname: "recent-donater-2",
+      amount: 1500,
       system: "DonationAlerts",
-      event: "payment",
-      count: 0,
-      levelName: "",
-      goals: [],
-      rouletteResults: [],
       message: "Keep it up!",
-      attachments: [],
-      actions: [],
-      timestamp: new Date(),
-      date: "",
-      time: "",
-      active: false,
-    },
-    {
+    }),
+    createMockHistoryItem({
       id: "h-3",
-      originId: "h-3",
-      amount: { major: 250, minor: 0, currency: "RUB" },
       nickname: "recent-donater-3",
+      amount: 250,
       system: "ODA",
-      event: "payment",
-      count: 0,
-      levelName: "",
-      goals: [],
-      rouletteResults: [],
       message: "Hello!",
-      attachments: [],
-      actions: [],
       timestamp: new Date(Date.now() - 3600000),
-      date: "",
-      time: "",
-      active: false,
-    },
+    }),
   ];
 }
 
-export function createMockHistoryStore(
-  items?: ReturnType<typeof createMockHistoryItems>,
-): HistoryStore {
-  const historyItems = items ?? createMockHistoryItems();
+export function createMockHistory(items?: HistoryItem[]): History {
   return {
-    today: "",
-    load: () => Promise.resolve(),
-    alert: () => Promise.resolve(),
-    export: () => Promise.resolve(),
-    loadUntil: (_count: number) => Promise.resolve(),
-    hasNext: () => false,
-    next: () => Promise.resolve(),
-    pageSize: 10,
-    pageNumber: 0,
-    items: historyItems,
-    isRefreshing: false,
-    showODA: true,
-    showDonationAlerts: true,
-    showDonatePay: true,
-    showDonatePayEu: true,
-    showDonateStream: true,
-    showDonateX: true,
-    showTribute: true,
-    showBoostySubs: false,
-    showBoostyFollows: false,
-    showMemeAlertsCoins: false,
-    showTwitchFollows: false,
-    showTwitchRaids: false,
-    showTwitchCheers: false,
-    showTwitchSubs: false,
-    showTwitchSubGifts: false,
-    showKickFollows: false,
-    showKickGifts: false,
-    showKickSubs: false,
-    showKickSubGifts: false,
-    showVKLiveFollows: false,
-    showVKLiveSubs: false,
-    after: null,
-    before: null,
+    items: items ?? createMockHistoryItems(),
   };
 }
 

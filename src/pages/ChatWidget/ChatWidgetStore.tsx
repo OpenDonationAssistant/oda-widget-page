@@ -1,6 +1,6 @@
 import { makeAutoObservable } from "mobx";
-import { Event } from "../../bus/EventBus";
-import { onWorkerMessage } from "../../worker";
+import { Event } from "../../bus/Event";
+import { onEvent } from "../../worker";
 
 export interface ChatWidgetStore {
   messages: Message[];
@@ -203,13 +203,13 @@ export class DefaultChatWidgetStore implements ChatWidgetStore {
   private _messages: Message[] = [];
   private _size = 50;
   constructor({}: {}) {
-    onWorkerMessage((data) => {
+    onEvent((event) => {
       if (
-        data._type === "TWITCH_CHAT_MESSAGE" ||
-        data._type === "VKLIVE_CHAT_MESSAGE" ||
-        data._type === "KICK_CHAT_MESSAGE"
+        event.type === "TWITCH_CHAT_MESSAGE" ||
+        event.type === "VKLIVE_CHAT_MESSAGE" ||
+        event.type === "KICK_CHAT_MESSAGE"
       ) {
-        this.addItem(new Event(data._type, data._variables, data._timestamp));
+        this.addItem(event);
       }
     });
     makeAutoObservable(this);

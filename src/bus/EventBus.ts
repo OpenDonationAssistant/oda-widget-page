@@ -2,19 +2,10 @@ import { uuidv7 } from "uuidv7";
 import { log } from "../logging";
 import { Client, ReconnectionTimeMode, TickerStrategy } from "@stomp/stompjs";
 import { reportError, reportStarted } from "../sw/logger-worker/worker-status";
-import { deregister as deregisterDonationalerts } from "../sw/logger-worker/handlers/donationalerts-shim";
-import { deregister as deregisterDonatepayEu } from "../sw/logger-worker/handlers/donatepay-eu-shim";
-import { deregister as deregisterDonatepay } from "../sw/logger-worker/handlers/donatepay-shim";
-import { deregister as deregisterDonatex } from "../sw/logger-worker/handlers/donatex-shim";
-import { deregister as deregisterKickChat } from "../sw/logger-worker/handlers/kick-chat";
-import { deregister as deregisterStreamelements } from "../sw/logger-worker/handlers/streamelements-shim";
-import { deregister as deregisterTwitch } from "../sw/logger-worker/handlers/twitch-chat";
-import { deregister as deregisterUnofficialDonationalerts } from "../sw/logger-worker/handlers/unofficial-donationalerts-shim";
-import { deregister as deregisterVkLive } from "../sw/logger-worker/handlers/vklive-chat";
-import type {
-  MessageListenerRegistrar,
-  WorkerMessageEvent,
-} from "../sw/logger-worker/messaging";
+import { Event } from "./Event";
+
+export { Event } from "./Event";
+export type { Variable } from "./Event";
 
 const defaultTtl = (1000 * 60 * 60 * 24).toString(); // 24 hours
 
@@ -30,67 +21,6 @@ if (typeof window !== "undefined") {
   });
 }
 
-const DB_NAME = "events";
-const DB_VERSION = 1;
-const STORE = "event-log";
-const RETAIN_LAST = 10000;
-
-async function openLogDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        const os = db.createObjectStore(STORE, { keyPath: "_timestamp" });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function trimKeepLastN(db: IDBDatabase) {
-  const tx = db.transaction(STORE, "readwrite");
-  const store = tx.objectStore(STORE);
-
-  // Count how many exist
-  const count: number = await new Promise((resolve, reject) => {
-    const cReq = store.count();
-    cReq.onsuccess = () => resolve(cReq.result);
-    cReq.onerror = () => reject(cReq.error);
-  });
-
-  const toDelete = count - RETAIN_LAST;
-  if (toDelete <= 0) return;
-
-  // Delete oldest `toDelete` records
-  await new Promise((resolve, reject) => {
-    const cursorReq = store.openCursor(null, "next"); // oldest -> newest
-    let deleted = 0;
-
-    cursorReq.onsuccess = () => {
-      const cursor = cursorReq.result;
-      if (!cursor) return resolve(null);
-
-      if (deleted < toDelete) {
-        cursor.delete();
-        deleted++;
-        cursor.continue();
-      } else {
-        resolve(null);
-      }
-    };
-
-    cursorReq.onerror = () => reject(cursorReq.error);
-  });
-
-  await new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve(null);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
-}
-
 export interface Emotes {
   type: string;
   name: string;
@@ -101,56 +31,22 @@ export interface Emotes {
   end: number;
 }
 
-export interface Variable {
-  id: string;
-  name: string;
-  value: any;
-  type: string;
-}
-
-export class Event {
-  private _type: string;
-  private _variables: Variable[];
-  private _timestamp: number;
-
-  constructor(type: string, variables: Variable[], timestamp?: number) {
-    this._type = type;
-    this._variables = variables;
-    this._timestamp = timestamp ?? Date.now();
-  }
-
-  public get type() {
-    return this._type;
-  }
-
-  public get timestamp() {
-    return this._timestamp;
-  }
-
-  /**
-   * Returns the value of the named variable, or `null` when it is absent.
-   *
-   * Event variables arrive untyped over the wire, so the caller must state the
-   * expected type. The default is `unknown` (not `any`) to force an explicit
-   * choice and keep unvalidated values from silently propagating.
-   */
-  public get<T = unknown>(name: string): T | null {
-    const variable = this._variables.find((it) => it.name === name);
-    return (variable?.value ?? null) as T | null;
-  }
-}
-
-/** Synchronous observer of every event flowing through the bus. */
-export type EventListener = (event: Event) => void;
+/** Listener for events flowing through the bus inside a worker. */
+export type EventBusListener = (event: Event) => void;
 
 export interface EventBus {
   push(event: Event): void;
-  /** Subscribe to every pushed event. Returns an unsubscribe function. */
-  onEvent(listener: EventListener): () => void;
+  /**
+   * Subscribes to events received by the bus. Used by worker handlers (for
+   * example the history cache) that need to react to events without involving
+   * a page. Returns an unsubscribe function.
+   */
+  subscribe(listener: EventBusListener): () => void;
 }
 
 export class DefaultEventBus implements EventBus {
   private _broadcast: (msg: unknown) => void;
+  private _listeners = new Set<EventBusListener>();
   private _socket = new Client({
     brokerURL: process.env.REACT_APP_WS_ENDPOINT,
     // connectHeaders: {
@@ -166,16 +62,12 @@ export class DefaultEventBus implements EventBus {
     // See TODO.md ("Don't use TickerStrategy.Worker inside the logger SharedWorker").
     heartbeatStrategy: TickerStrategy.Worker,
   });
-  private _db: Promise<IDBDatabase>;
-  private _eventListeners = new Set<EventListener>();
 
   constructor(
     token: string,
     recipientId: string,
     broadcast: (msg: unknown) => void,
-    addMessageListener: MessageListenerRegistrar,
   ) {
-    this._db = openLogDB();
     this._broadcast = broadcast;
     try {
       this._socket.onConnect = () => {
@@ -223,49 +115,6 @@ export class DefaultEventBus implements EventBus {
     } catch (e) {
       reportError(token, "ODA", `websocket error: ${e}`);
     }
-    addMessageListener((event: WorkerMessageEvent) => {
-      const data = event.data as Record<string, unknown> | undefined;
-      if (!data) return;
-      if (data.type !== "REPLAY") return;
-
-      (async () => {
-        const db = await this._db;
-        const tx = db.transaction(STORE, "readonly");
-        const os = tx.objectStore(STORE);
-
-        // Walk forward from fromSeq
-        const out: Event[] = [];
-        const req = os.openCursor();
-
-        await new Promise((resolve, reject) => {
-          req.onsuccess = () => {
-            const cursor = req.result;
-            if (!cursor) return resolve(null);
-
-            if (cursor.value._timestamp >= Number(data.timestamp)) {
-              out.push(cursor.value);
-            }
-            cursor.continue();
-          };
-          req.onerror = () => reject(req.error);
-        });
-
-        // Send chunks if large; for simplicity send once
-        const targetPort = event.port; // the specific client that asked
-        if (targetPort) {
-          out.forEach((event) => targetPort.postMessage(event));
-        }
-      })();
-    });
-    this._db.then((db) => setInterval(() => trimKeepLastN(db), 10000));
-  }
-
-  async sendMessage(msg: any) {
-    const db = await this._db;
-    log.debug({ msg: msg }, "Storing message");
-    db.transaction(STORE, "readwrite").objectStore(STORE).put(msg);
-
-    this._broadcast(msg);
   }
 
   private convert(body: string): Event {
@@ -273,59 +122,22 @@ export class DefaultEventBus implements EventBus {
     return new Event(json.type, json.variables);
   }
 
-  private async reloadServiceWorker() {
-    deregisterDonationalerts();
-    deregisterDonatepayEu();
-    deregisterDonatepay();
-    deregisterDonatex();
-    deregisterKickChat();
-    deregisterStreamelements();
-    deregisterTwitch();
-    deregisterUnofficialDonationalerts();
-    deregisterVkLive();
-
-    // SharedWorker has no `clients` API — ask every connected client to
-    // reload itself instead of navigating windows from the worker.
-    this._broadcast({ type: "RELOAD" });
-  }
-
-  /**
-   * Subscribe to every pushed event, including events received over STOMP
-   * and events pushed locally by handlers. Returns an unsubscribe function.
-   */
-  public onEvent(listener: EventListener): () => void {
-    this._eventListeners.add(listener);
+  public subscribe(listener: EventBusListener): () => void {
+    this._listeners.add(listener);
     return () => {
-      this._eventListeners.delete(listener);
+      this._listeners.delete(listener);
     };
   }
 
-  /**
-   * Notify observers synchronously. A throwing observer must not prevent the
-   * remaining observers (or the persistence/broadcast that follows) from
-   * running, so failures are logged and swallowed.
-   */
-  private notifyEventListeners(event: Event): void {
-    for (const listener of this._eventListeners) {
+  public push(event: Event) {
+    log.debug({ message: event }, "EventBus message");
+    this._broadcast(event);
+    for (const listener of this._listeners) {
       try {
         listener(event);
       } catch (error) {
-        log.error({ error }, "EventBus listener failed");
+        console.error("EventBus listener failed", error);
       }
-    }
-  }
-
-  public async push(event: Event) {
-    log.debug({ message: event }, "EventBus message");
-    this.notifyEventListeners(event);
-    await this.sendMessage(event);
-    const tokenType = event.get<string>("tokenType");
-    const eventName = event.get<string>("event");
-    if (
-      event.type === "AuthUpdated" &&
-      !(tokenType === "refreshToken" && eventName === "TOKEN_UPDATED")
-    ) {
-      // await this.reloadServiceWorker();
     }
   }
 }

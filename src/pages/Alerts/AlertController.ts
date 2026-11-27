@@ -2,12 +2,8 @@ import { AnimatedFontProperty } from "../../components/ConfigurationPage/widgetp
 import { AlertState } from "./AlertState";
 import { log as parent } from "../../logging";
 import { publish } from "../../socket";
-import {
-  delay,
-  getRndInteger,
-  onEvent,
-  sleep,
-} from "../../utils";
+import { delay, getRndInteger, sleep } from "../../utils";
+import { onEvent, sendMessageToWorker } from "../../worker";
 import { VoiceController } from "../../logic/voice/VoiceController";
 import { PaymentAlertsWidgetSettings } from "../../components/ConfigurationPage/widgetsettings/alerts/PaymentAlertsWidgetSettings";
 import { PaymentAlertsProperty } from "../../components/ConfigurationPage/widgetsettings/alerts/PaymentAlertsProperty";
@@ -42,6 +38,7 @@ export class AlertController {
   private wait = 0;
   private _pauseRequests = true;
   private _premoderation = false;
+  private _currentAlertOriginId: string | null = null;
 
   private voiceController: VoiceController | null = null;
   private _recipientId: string;
@@ -162,15 +159,33 @@ export class AlertController {
   }
 
   protected sendStartNotification(id: string) {
-    publish(this.conf.topic.alertStatus, {
-      id: id,
-      status: "started",
-    });
+    this._currentAlertOriginId = id;
+    this.emitAlertLifecycle("AlertStarted", this._currentAlertOriginId);
   }
 
   protected sendEndNotification() {
-    publish(this.conf.topic.alertStatus, {
-      status: "finished",
+    const originId = this._currentAlertOriginId;
+    this._currentAlertOriginId = null;
+    if (originId) {
+      this.emitAlertLifecycle("AlertFinished", originId);
+    }
+  }
+
+  private emitAlertLifecycle(
+    type: "AlertStarted" | "AlertFinished",
+    originId: string,
+  ) {
+    sendMessageToWorker({
+      type: "PUBLISH_EVENT",
+      eventType: type,
+      variables: [
+        {
+          id: `${type}-${originId}`,
+          name: "originId",
+          value: originId,
+          type: "string",
+        },
+      ],
     });
   }
 
@@ -336,9 +351,7 @@ export class AlertController {
       return this.voiceController
         ?.playSource(
           //`${process.env.REACT_APP_FILE_API_ENDPOINT}/assets/premoderation-sound.wav`,
-          this._recipientId === "tabularussia"
-            ? "https://cdn.oda.digital/assets/100new.mp3"
-            : "https://cdn.oda.digital/assets/bonk.mp3",
+          "https://cdn.oda.digital/assets/bonk.mp3",
         )
         .then(() => {
           this.log.debug("clearing alert");

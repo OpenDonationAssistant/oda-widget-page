@@ -32,7 +32,6 @@ import { uploadBlob } from "../../../../utils";
 import { Preset } from "../../../../types/Preset";
 import { PresetsComponent } from "../../PresetsComponent";
 import { TriggersStoreContext } from "./triggers/TriggersStore";
-import { DemoTokenStore } from "../../../../stores/TokenStore";
 
 const SaveButtons = observer(() => {
   const { t } = useTranslation();
@@ -198,10 +197,7 @@ export const AlertComponent = observer(({ alert }: { alert: Alert }) => {
                 minConstraints={[400, 100]}
               >
                 <div style={{ margin: "auto" }}>
-                  <PaymentAlerts
-                    alertController={alertController}
-                    tokenStore={new DemoTokenStore()}
-                  />
+                  <PaymentAlerts alertController={alertController} />
                 </div>
               </ResizableBox>
             </Flex>

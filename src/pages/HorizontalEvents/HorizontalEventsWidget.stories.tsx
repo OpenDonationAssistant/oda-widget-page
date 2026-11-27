@@ -1,13 +1,67 @@
 import type { Meta, StoryObj } from "@storybook/react-webpack5";
 import type { ReactNode } from "react";
+import { expect, waitFor, within } from "storybook/test";
 import { HorizontalEventsWidget } from "./HorizontalEventsWidget";
 import {
   createDemoHistoryItems,
   createHistoryItem,
-  createHistoryStore,
+  createHistory,
   createHorizontalEventsSettings,
 } from "./HorizontalEvents.test-utils";
 import type { HistoryFilters } from "../../stores/history";
+
+/** Nicknames rendered by createDemoHistoryItems(), in feed order. */
+const demoNicknames = [
+  "Алексей",
+  "Мария",
+  "viewer123",
+  "bigstreamer",
+  "loyal_fan",
+  "kicker",
+  "boosty_fan",
+];
+
+type Canvas = ReturnType<typeof within>;
+
+/** The `step` helper is provided by the play-function context (not by storybook/test). */
+type PlayContext = {
+  canvasElement: HTMLElement;
+  step: (
+    label: string,
+    play: () => Promise<void> | void,
+  ) => Promise<void> | void;
+};
+
+/**
+ * react-fast-marquee renders every child twice (two tracks for the seamless
+ * loop) and renders nothing until its mount effect has run. Presence is
+ * therefore asserted through queryAllByText() and never as an exact count.
+ */
+async function waitForVisibleText(canvas: Canvas, text: string | RegExp) {
+  await waitFor(() =>
+    expect(canvas.queryAllByText(text).length).toBeGreaterThan(0),
+  );
+}
+
+function expectVisibleText(canvas: Canvas, text: string | RegExp) {
+  expect(canvas.queryAllByText(text).length).toBeGreaterThan(0);
+}
+
+function expectNoText(canvas: Canvas, text: string | RegExp) {
+  expect(canvas.queryByText(text)).toBeNull();
+}
+
+function expectVisibleNicknames(canvas: Canvas, nicknames: string[]) {
+  for (const nickname of nicknames) {
+    expectVisibleText(canvas, nickname);
+  }
+}
+
+function expectAbsentNicknames(canvas: Canvas, nicknames: string[]) {
+  for (const nickname of nicknames) {
+    expectNoText(canvas, nickname);
+  }
+}
 
 const paymentsOnly: Partial<HistoryFilters> = {
   showBoostySubs: false,
@@ -109,7 +163,29 @@ type Story = StoryObj<typeof HorizontalEventsWidget>;
 export const Default: Story = {
   args: {
     settings: createHorizontalEventsSettings(),
-    store: createHistoryStore(createDemoHistoryItems()),
+    history: createHistory(createDemoHistoryItems()),
+  },
+  play: async ({ canvasElement, step }: PlayContext) => {
+    const canvas = within(canvasElement);
+
+    await step("renders the header and the marquee", async () => {
+      // The header is rendered outside the marquee, so it appears exactly once.
+      expect(canvas.getByText("Последние донаты:")).toBeInTheDocument();
+      // The marquee only renders its children after its mount effect.
+      await waitForVisibleText(canvas, "Алексей");
+    });
+
+    await step("shows every demo event", async () => {
+      // Every demo event passes the default (all systems, sliding day) filters.
+      expectVisibleNicknames(canvas, demoNicknames);
+    });
+
+    await step("renders the donation amount and message", async () => {
+      // Amount and message are separate TextRenderer blocks with a leading
+      // separator ("- 500RUB", " - Спасибо за стрим!"), hence the regexes.
+      expectVisibleText(canvas, /-\s*500RUB/);
+      expectVisibleText(canvas, /Спасибо за стрим!/);
+    });
   },
 };
 
@@ -123,7 +199,30 @@ export const DonationsOnly: Story = {
       ...paymentsOnly,
       period: "day",
     }),
-    store: createHistoryStore(createDemoHistoryItems()),
+    history: createHistory(createDemoHistoryItems()),
+  },
+  play: async ({ canvasElement, step }: PlayContext) => {
+    const canvas = within(canvasElement);
+
+    await step("waits for the marquee", async () => {
+      await waitForVisibleText(canvas, "Алексей");
+    });
+
+    await step("shows payment events", async () => {
+      // Only ODA and DonationAlerts payments survive the payment-only flags.
+      expectVisibleText(canvas, "Алексей");
+      expectVisibleText(canvas, "Мария");
+    });
+
+    await step("hides follows, raids, subs and gifts", async () => {
+      expectAbsentNicknames(canvas, [
+        "viewer123",
+        "bigstreamer",
+        "loyal_fan",
+        "kicker",
+        "boosty_fan",
+      ]);
+    });
   },
 };
 
@@ -137,7 +236,27 @@ export const TwitchOnly: Story = {
       ...twitchOnly,
       period: "day",
     }),
-    store: createHistoryStore(createDemoHistoryItems()),
+    history: createHistory(createDemoHistoryItems()),
+  },
+  play: async ({ canvasElement, step }: PlayContext) => {
+    const canvas = within(canvasElement);
+
+    await step("waits for the marquee", async () => {
+      await waitForVisibleText(canvas, "viewer123");
+    });
+
+    await step("shows Twitch follow, raid and subscription events", async () => {
+      expectVisibleNicknames(canvas, ["viewer123", "bigstreamer", "loyal_fan"]);
+    });
+
+    await step("hides donations and Kick/Boosty events", async () => {
+      expectAbsentNicknames(canvas, [
+        "Алексей",
+        "Мария",
+        "kicker",
+        "boosty_fan",
+      ]);
+    });
   },
 };
 
@@ -148,7 +267,7 @@ export const TwitchOnly: Story = {
 export const WeekPeriod: Story = {
   args: {
     settings: createHorizontalEventsSettings({ period: "week" }),
-    store: createHistoryStore([
+    history: createHistory([
       ...createDemoHistoryItems(),
       createHistoryItem({
         nickname: "old_school",
@@ -160,6 +279,20 @@ export const WeekPeriod: Story = {
       }),
     ]),
   },
+  play: async ({ canvasElement, step }: PlayContext) => {
+    const canvas = within(canvasElement);
+
+    await step("shows the three-day-old donation in a week window", async () => {
+      expect(canvas.getByText("Последние донаты:")).toBeInTheDocument();
+      await waitForVisibleText(canvas, "old_school");
+      expectVisibleText(canvas, "old_school");
+      expectVisibleText(canvas, /-\s*1000RUB/);
+    });
+
+    await step("keeps fresh demo events next to it", async () => {
+      expectVisibleText(canvas, "Алексей");
+    });
+  },
 };
 
 /* ────────────────────────────────────────────────
@@ -169,10 +302,10 @@ export const WeekPeriod: Story = {
 export const CustomPeriod: Story = {
   args: {
     settings: createHorizontalEventsSettings({
-      period: "custom",
+      period: undefined,
       customPeriod: { amount: 12, unit: "hour" },
     }),
-    store: createHistoryStore([
+    history: createHistory([
       ...createDemoHistoryItems(),
       createHistoryItem({
         nickname: "two_days_ago",
@@ -184,6 +317,20 @@ export const CustomPeriod: Story = {
       }),
     ]),
   },
+  play: async ({ canvasElement, step }: PlayContext) => {
+    const canvas = within(canvasElement);
+
+    await step("keeps events inside the 12-hour window", async () => {
+      await waitForVisibleText(canvas, "Алексей");
+      // Every demo event is 4-28 minutes old, so all of them pass the window.
+      expectVisibleNicknames(canvas, demoNicknames);
+    });
+
+    await step("drops the two-day-old donation", async () => {
+      expectNoText(canvas, "two_days_ago");
+      expectNoText(canvas, /-\s*300RUB/);
+    });
+  },
 };
 
 /* ────────────────────────────────────────────────
@@ -192,7 +339,15 @@ export const CustomPeriod: Story = {
 export const Empty: Story = {
   args: {
     settings: createHorizontalEventsSettings(),
-    store: createHistoryStore([]),
+    history: createHistory([]),
+  },
+  play: async ({ canvasElement }: PlayContext) => {
+    const canvas = within(canvasElement);
+
+    // The header is still visible even though the marquee is empty.
+    expect(canvas.getByText("Последние донаты:")).toBeInTheDocument();
+    expectAbsentNicknames(canvas, demoNicknames);
+    expectNoText(canvas, /-\s*\d+RUB/);
   },
 };
 
@@ -202,6 +357,21 @@ export const Empty: Story = {
 export const CustomStyling: Story = {
   args: {
     settings: createStyledSettings(),
-    store: createHistoryStore(createDemoHistoryItems()),
+    history: createHistory(createDemoHistoryItems()),
+  },
+  play: async ({ canvasElement, step }: PlayContext) => {
+    const canvas = within(canvasElement);
+
+    await step("renders the custom header and every demo event", async () => {
+      expect(canvas.getByText("Последние события:")).toBeInTheDocument();
+      await waitForVisibleText(canvas, "Алексей");
+      expectVisibleNicknames(canvas, demoNicknames);
+    });
+
+    await step("hides amounts but keeps messages", async () => {
+      // showAmount: false hides the "- <amount>RUB" block.
+      expectNoText(canvas, /-\s*\d+RUB/);
+      expectVisibleText(canvas, /Спасибо за стрим!/);
+    });
   },
 };

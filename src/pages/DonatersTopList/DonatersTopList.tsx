@@ -1,9 +1,4 @@
-import {
-  CSSProperties,
-  ReactNode,
-  useEffect,
-  useState,
-} from "react";
+import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import "./DonatersTopList.css";
 import { Flex } from "antd";
 import { DonatersTopListWidgetSettings } from "../../components/ConfigurationPage/widgetsettings/DonatersTopListWidgetSettings";
@@ -11,55 +6,30 @@ import { AbstractDonatersListStore } from "./DonatersListStore";
 import { observer } from "mobx-react-lite";
 import { log } from "../../logging";
 import { SlideShowComponent } from "../../components/SlideShow/SlideShowComponent";
-import { HistoryStore } from "../../stores/history";
+import { History } from "../../stores/history";
 import { TextRenderer } from "../../components/Renderer/TextRenderer";
-import {
-  useVariableStore,
-} from "../../stores/VariableStore";
+import { useVariableStore } from "../../stores/VariableStore";
 
 export const DonatersTopList = observer(
   ({
     settings,
     topListStore,
-    historyStore,
+    history,
   }: {
     settings: DonatersTopListWidgetSettings;
     topListStore: AbstractDonatersListStore;
-    historyStore: HistoryStore;
+    history: History;
   }) => {
-    // TODO возможно надо посмотреть более прямой и очевидный способ их синкать
-    useEffect(() => {
-      log.debug(
-        {
-          type: settings.type,
-          topsize: settings.topsize,
-        },
-        "toplist settings changed",
-      );
-      if (settings.type === "Last") {
-        historyStore.loadUntil(settings.topsize);
-      }
-    }, [settings.topsize, settings.type, historyStore]);
-
     const topsize = settings.topsize;
-    const now = new Date();
-    const dayDateDiff =
-      settings.period === "day"
-        ? 1000 * 60 * 60 * 24
-        : 1000 * 60 * 60 * 24 * 30;
     const recordsList =
       settings.type === "Top"
         ? topListStore.list
-        : historyStore.items
-            .filter((item) => {
-              return now.getTime() - item.timestamp.getTime() < dayDateDiff;
-            })
-            .map((item) => {
-              return {
-                nickname: item.nickname,
-                amount: item.amount.major,
-              };
-            });
+        : history.items.map((item) => {
+            return {
+              nickname: item.nickname,
+              amount: item.amount.major,
+            };
+          });
 
     const [backgroundImage, setBackgroundImage] = useState<CSSProperties>({});
     useEffect(() => {

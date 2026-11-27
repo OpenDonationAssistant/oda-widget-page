@@ -3,7 +3,7 @@
 import { connect } from "socket.io-client";
 import { reportError, reportStarted } from "../worker-status";
 import {
-  AddHistoryItemApiAddHistoryItemCommand,
+  AddHistoryItemCommand,
   addHistoryItem,
 } from "@opendonationassistant/history-service";
 import type { TokenDto } from "../systems";
@@ -39,6 +39,43 @@ interface UnofficialDonationAlertsDonation {
   };
 }
 
+interface UnofficialDonationAlertsSettings {
+  triggerAlerts: boolean;
+  triggerReel: boolean;
+  triggerDonaton: boolean;
+  countInTop: boolean;
+  addToGoal: boolean;
+}
+
+interface HistoryTriggers {
+  triggerAlert: boolean;
+  triggerReel: boolean;
+  triggerDonaton: boolean;
+  addToTop: boolean;
+  addToGoal: boolean;
+}
+
+/** Follows, subscriptions and meme purchases only feed the alert widget. */
+const ALERT_ONLY_TRIGGERS: HistoryTriggers = {
+  triggerAlert: true,
+  triggerReel: false,
+  triggerDonaton: false,
+  addToTop: false,
+  addToGoal: false,
+};
+
+function settingsTriggers(
+  settings: UnofficialDonationAlertsSettings,
+): HistoryTriggers {
+  return {
+    triggerAlert: settings.triggerAlerts,
+    triggerReel: settings.triggerReel,
+    triggerDonaton: settings.triggerDonaton,
+    addToTop: settings.countInTop,
+    addToGoal: settings.addToGoal,
+  };
+}
+
 // ── Helpers ─────────────────────────────────────────────────────────
 
 /**
@@ -61,16 +98,12 @@ function extractMemeAlertsCount(message?: string): number | null {
   return Number(match[1]);
 }
 
-/**
- * Persist a donation to the history service.  All UnofficialDonationAlerts
- * events share the same alert flags and RUB currency; per-case fields are
- * merged in from the caller.
- */
 function persistDonation(
   odaToken: string,
   recipientId: string,
   donation: UnofficialDonationAlertsDonation,
-  command: AddHistoryItemApiAddHistoryItemCommand,
+  triggers: HistoryTriggers,
+  command: AddHistoryItemCommand,
 ): void {
   addHistoryItem({
     baseURL: HISTORY_API_ENDPOINT,
@@ -78,11 +111,7 @@ function persistDonation(
       recipientId,
       nickname: donation.username,
       message: donation.message,
-      triggerAlert: true,
-      triggerReel: true,
-      triggerDonaton: true,
-      addToTop: true,
-      addToGoal: true,
+      ...triggers,
       goals: [],
       authorizationTimestamp: new Date().toISOString(),
       ...command,
@@ -107,7 +136,12 @@ function persistDonation(
 
 // ── Donation handling ───────────────────────────────────────────────
 
-function handleDonation(odaToken: string, recipientId: string, raw: string): void {
+function handleDonation(
+  odaToken: string,
+  recipientId: string,
+  settings: UnofficialDonationAlertsSettings,
+  raw: string,
+): void {
   let donation: UnofficialDonationAlertsDonation;
   try {
     donation = JSON.parse(raw);
@@ -120,17 +154,23 @@ function handleDonation(odaToken: string, recipientId: string, raw: string): voi
   switch (donation.alert_type) {
     case 27:
       // Boosty follow
-      persistDonation(odaToken, recipientId, donation, {
-        amount: { minor: 0, major: 0, currency: "RUB" },
-        event: "follow",
-        paymentId: donation.id,
-        system: "Boosty",
-      });
+      persistDonation(
+        odaToken,
+        recipientId,
+        donation,
+        { ...ALERT_ONLY_TRIGGERS, triggerAlert: settings.triggerAlerts },
+        {
+          amount: { minor: 0, major: 0, currency: "RUB" },
+          event: "follow",
+          paymentId: donation.id,
+          system: "Boosty",
+        },
+      );
       break;
     case 20:
     case 28:
       // Boosty subscription
-      persistDonation(odaToken, recipientId, donation, {
+      persistDonation(odaToken, recipientId, donation, ALERT_ONLY_TRIGGERS, {
         amount: { minor: 0, major: donation.amount_main, currency: "RUB" },
         event: "subscription",
         levelName: donation.additional_data?.event_data?.level_name,
@@ -140,7 +180,7 @@ function handleDonation(odaToken: string, recipientId: string, raw: string): voi
       break;
     case 32:
       // MemeAlerts payment
-      persistDonation(odaToken, recipientId, donation, {
+      persistDonation(odaToken, recipientId, donation, ALERT_ONLY_TRIGGERS, {
         amount: { minor: 0, major: donation.amount_main, currency: "RUB" },
         event: "payment",
         count: extractMemeAlertsCount(donation.message),
@@ -152,13 +192,19 @@ function handleDonation(odaToken: string, recipientId: string, raw: string): voi
       break;
     case 1:
       // DonationAlerts payment
-      persistDonation(odaToken, recipientId, donation, {
-        amount: { minor: 0, major: donation.amount_main, currency: "RUB" },
-        event: "payment",
-        paymentId: donation.id,
-        system: "DonationAlerts",
-        alertMedia: buildAlertMedia(donation.tts_url),
-      });
+      persistDonation(
+        odaToken,
+        recipientId,
+        donation,
+        settingsTriggers(settings),
+        {
+          amount: { minor: 0, major: donation.amount_main, currency: "RUB" },
+          event: "payment",
+          paymentId: donation.id,
+          system: "DonationAlerts",
+          alertMedia: buildAlertMedia(donation.tts_url),
+        },
+      );
       break;
     default:
       break;
@@ -171,6 +217,7 @@ function startSocketClient(
   odaToken: string,
   recipientId: string,
   daToken: string,
+  settings: UnofficialDonationAlertsSettings,
 ): void {
   log("INFO", "Starting UnofficialDonationAlerts socket.io connection");
   const socket = connect(DONATIONALERTS_SOCKET_URL, {
@@ -208,7 +255,7 @@ function startSocketClient(
   });
 
   socket.on("donation", (msg: string) => {
-    handleDonation(odaToken, recipientId, msg);
+    handleDonation(odaToken, recipientId, settings, msg);
   });
 }
 
@@ -239,7 +286,12 @@ export function register(
       log("INFO", `add unofficial-donationalerts handler for ${t.id}`);
       connectedTokens.push(t.id);
 
-      startSocketClient(odaToken, recipientId, t.token);
+      startSocketClient(
+        odaToken,
+        recipientId,
+        t.token,
+        t.settings as unknown as UnofficialDonationAlertsSettings,
+      );
     });
 }
 

@@ -10,7 +10,7 @@ src/
 ├── WidgetWrapper.tsx      # socket subscribe/publish shell for embedded widgets
 ├── worker.ts              # SharedWorker port singleton (sendMessageToWorker)
 ├── emoteCacheWorker.ts    # ServiceWorker registration + emote forwarding
-├── auth.ts                # OAuth session (auth, separateWidgetAuth)
+├── auth.ts                # OAuth session (auth)
 ├── config.ts              # endpoint defs (known typo: alertWidgetCommans)
 ├── socket.ts              # STOMP client (uses `var`)
 ├── logging.ts             # pino logger

@@ -1,17 +1,5 @@
-/**
- * Persistent response cache for emote lookups.
- *
- * Emote responses are fetched from external APIs (7TV) that can fail when the
- * network is down. Persisting the last successful response lets the store fall
- * back to it instead of rendering zero emotes.
- *
- * Backed by raw IndexedDB (same approach as `src/bus/EventBus.ts`) so it works
- * unchanged in the main thread and in the logger SharedWorker, and adds no
- * dependency. The cache is generic so it stays decoupled from the 7TV response
- * shape and can be swapped for an in-memory fake in tests.
- */
-
 import { log } from "../logging";
+import { requestToPromise } from "../utils";
 
 const DB_NAME = "emote-responses";
 const DB_VERSION = 1;
@@ -24,9 +12,7 @@ interface CachedEmotes<T> {
 }
 
 export interface EmoteResponseCache<T> {
-  /** Returns the last saved items for `key`, or undefined when none exist. */
   read(key: string): Promise<T[] | undefined>;
-  /** Persists `items` for `key`, replacing any previous entry. */
   write(key: string, items: T[]): Promise<void>;
 }
 
@@ -43,13 +29,6 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE, { keyPath: "key" });
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-function requestToPromise<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -104,11 +83,6 @@ function isEmoteResponseItem(value: unknown): value is Record<string, unknown> {
   return typeof item.id === "string" && typeof item.name === "string";
 }
 
-/**
- * Keep only records/items that match the persisted emote response shape.
- * Imported files are untrusted, so anything malformed is dropped here rather
- * than letting it corrupt the store or break the store's mapping logic.
- */
 export function sanitizeEmoteResponses(
   records: unknown,
 ): EmoteResponseExport[] {
@@ -133,7 +107,6 @@ export function sanitizeEmoteResponses(
   return out;
 }
 
-/** Read every persisted emote response record (for export). */
 export async function exportEmoteResponses(): Promise<EmoteResponseExport[]> {
   if (!isIndexedDbAvailable()) return [];
   try {
@@ -148,7 +121,6 @@ export async function exportEmoteResponses(): Promise<EmoteResponseExport[]> {
   }
 }
 
-/** Restore previously exported emote response records (for import). */
 export async function importEmoteResponses(
   records: EmoteResponseExport[],
 ): Promise<void> {

@@ -3,32 +3,36 @@ import { WidgetData } from "../../types/WidgetData";
 import WidgetWrapper from "../../WidgetWrapper";
 import { HistoryComponent } from "./HistoryPage";
 import { useState } from "react";
-import {
-  DefaultHistoryStore,
-  HistoryStore,
-  HistoryStoreContext,
-} from "../../stores/history";
+import { FilteredHistory, useHistoryStore } from "../../stores/history";
 import {
   DefaultWidgetStore,
   WidgetStore,
   WidgetStoreContext,
 } from "../../stores/WidgetStore";
 import { Widget } from "../../types/Widget";
-import { HistoryWidgetSettings, HistoryWidgetSettingsContenxt } from "./HistoryWidgetSettings";
-import { useAuth } from "../../contexts/AuthContext";
+import {
+  HistoryWidgetSettings,
+  HistoryWidgetSettingsContenxt,
+} from "./HistoryWidgetSettings";
+import { Button, Flex, Spin, Typography } from "antd";
+import { useRequest } from "ahooks";
+import { useTranslation } from "react-i18next";
 
 export default function HistoryWidgetPage() {
-  const { recipientId, conf, widgetId, settings } =
-    useLoaderData() as WidgetData;
-  const { accessToken } = useAuth();
+  const { t } = useTranslation();
+  const { widgetId, settings } = useLoaderData() as WidgetData;
+  const { store } = useHistoryStore();
 
   const widgetSettings = Widget.configFromJson(
     settings,
   ) as HistoryWidgetSettings;
 
-  const [store] = useState<HistoryStore>(
-    () => new DefaultHistoryStore(accessToken ?? "", recipientId, widgetId, conf),
+  const { data, loading, error, refresh } = useRequest(() =>
+    store
+      .get({ period: { amount: 7, unit: "day" }, amount: 25 })
+      .then((history) => new FilteredHistory(widgetId, history)),
   );
+
   const [widgetStore] = useState<WidgetStore>(() => new DefaultWidgetStore());
 
   return (
@@ -49,11 +53,36 @@ export default function HistoryWidgetPage() {
         }}
       />
       <WidgetStoreContext.Provider value={widgetStore}>
-        <HistoryStoreContext.Provider value={store}>
-          <HistoryWidgetSettingsContenxt.Provider value={widgetSettings}>
-            <HistoryComponent showHeader={false} />
-          </HistoryWidgetSettingsContenxt.Provider>
-        </HistoryStoreContext.Provider>
+        <HistoryWidgetSettingsContenxt.Provider value={widgetSettings}>
+          {data && (
+            <HistoryComponent
+              today={store.today}
+              history={data}
+              showHeader={false}
+            />
+          )}
+          {!data && error && (
+            <Flex
+              vertical
+              align="center"
+              justify="center"
+              gap={8}
+              style={{ minHeight: 120 }}
+            >
+              <Typography.Text type="danger">
+                {t("history-load-error")}
+              </Typography.Text>
+              <Button size="small" onClick={refresh}>
+                {t("common-retry")}
+              </Button>
+            </Flex>
+          )}
+          {!data && !error && loading && (
+            <Flex justify="center" align="center" style={{ minHeight: 120 }}>
+              <Spin size="large" />
+            </Flex>
+          )}
+        </HistoryWidgetSettingsContenxt.Provider>
       </WidgetStoreContext.Provider>
     </WidgetWrapper>
   );

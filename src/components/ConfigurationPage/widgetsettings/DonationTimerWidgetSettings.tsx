@@ -199,6 +199,6 @@ export class DonationTimerWidgetSettings extends AbstractWidgetSettings {
   }
 
   public demo() {
-    return <DonationTimer settings={this} store={new DemoHistoryStore()} />;
+    return <DonationTimer settings={this} history={new DemoHistoryStore()} />;
   }
 }

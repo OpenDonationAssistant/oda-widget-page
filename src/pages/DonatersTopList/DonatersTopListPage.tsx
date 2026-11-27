@@ -5,8 +5,14 @@ import { Widget } from "../../types/Widget";
 import { DonatersTopList } from "./DonatersTopList";
 import { DonatersTopListWidgetSettings } from "../../components/ConfigurationPage/widgetsettings/DonatersTopListWidgetSettings";
 import { DonatersListStore } from "./DonatersListStore";
-import { DefaultHistoryStore } from "../../stores/history";
-import { useAuth } from "../../contexts/AuthContext";
+import {
+  AllHistory,
+  DONATION_ONLY_FLAGS,
+  FilteredHistory,
+  useHistoryStore,
+} from "../../stores/history";
+import { useState } from "react";
+import { useRequest } from "ahooks";
 
 export default function DonatersTopListPage() {
   const { widgetId, recipientId, settings, conf } =
@@ -15,7 +21,7 @@ export default function DonatersTopListPage() {
   const widgetSettings = Widget.configFromJson(
     settings,
   ) as DonatersTopListWidgetSettings;
-  const { accessToken } = useAuth();
+  const { store: historyStore } = useHistoryStore();
 
   const store = new DonatersListStore(
     widgetId,
@@ -25,42 +31,24 @@ export default function DonatersTopListPage() {
     conf.topic.donaterstoplist,
   );
 
-  const historyStore = new DefaultHistoryStore(
-    accessToken ?? "",
-    recipientId,
-    widgetId,
-    conf,
-    {
-      showODA: true,
-      showDonationAlerts: true,
-      showDonatePay: true,
-      showDonatePayEu: true,
-      showDonateStream: true,
-      showDonateX: true,
-      showTribute: true,
-      showBoostySubs: false,
-      showBoostyFollows: false,
-      showMemeAlertsCoins: false,
-      showTwitchFollows: false,
-      showTwitchRaids: false,
-      showTwitchCheers: false,
-      showTwitchSubs: false,
-      showTwitchSubGifts: false,
-      showKickFollows: false,
-      showKickGifts: false,
-      showKickSubs: false,
-      showKickSubGifts: false,
-      showVKLiveFollows: false,
-      showVKLiveSubs: false,
-    },
-  );
+  const [emptyHistory] = useState(() => new AllHistory([]));
+  const { data } = useRequest(async () => {
+    return widgetSettings.type === "Last"
+      ? historyStore
+          .get({ period: widgetSettings.period })
+          .then(
+            (history) =>
+              new FilteredHistory(widgetId, history, DONATION_ONLY_FLAGS),
+          )
+      : emptyHistory;
+  });
 
   return (
     <WidgetWrapper>
       <DonatersTopList
         settings={widgetSettings}
         topListStore={store}
-        historyStore={historyStore}
+        history={data ?? emptyHistory}
       />
     </WidgetWrapper>
   );

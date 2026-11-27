@@ -3,7 +3,7 @@
 import { HubConnection, HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import { reportError, reportStarted } from "../worker-status";
 import {
-  AddHistoryItemApiAddHistoryItemCommand,
+  AddHistoryItemCommand,
   addHistoryItem,
 } from "@opendonationassistant/history-service";
 import type { TokenDto } from "../systems";
@@ -49,7 +49,7 @@ function handleDonationCreated(
     `DonateX donation: ${donation.amountInRub} RUB from ${donation.username}`,
   );
 
-  const command: AddHistoryItemApiAddHistoryItemCommand = {
+  const command: AddHistoryItemCommand = {
     recipientId,
     amount: {
       minor: 0,

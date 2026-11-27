@@ -430,7 +430,7 @@ export class DonatersTopListWidgetSettings extends AbstractWidgetSettings {
       <DonatersTopList
         settings={this}
         topListStore={new DemoListStore()}
-        historyStore={new DemoHistoryStore()}
+        history={new DemoHistoryStore()}
       />
     );
   }

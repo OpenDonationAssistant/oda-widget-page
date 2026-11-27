@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { onWorkerMessage, sendMessageToWorker } from "../../worker"
+import { onWorkerControlMessage, sendMessageToWorker } from "../../worker"
 import type { WorkerProgressMessage } from "../../sw/logger-worker/types"
 import type { WorkerStatusMessage } from "../../sw/logger-worker/worker-status"
 
@@ -36,9 +36,7 @@ export function useWorkerProgress(handlers: string[]): WorkerProgress {
   const handlersKey = handlers.join(",")
 
   useEffect(() => {
-    const unsubscribe = onWorkerMessage((data) => {
-      if (!data) return
-
+    const unsubscribe = onWorkerControlMessage((data) => {
       if (data.type === "WORKER_PROGRESS") {
         const msg = data as WorkerProgressMessage
         setProgress((prev) => ({

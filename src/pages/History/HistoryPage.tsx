@@ -1,8 +1,5 @@
-import { DatePicker, Flex, Spin, Switch } from "antd";
+import { Button, Flex, Spin, Switch, Typography } from "antd";
 import classes from "./HistoryPage.module.css";
-import { useLoaderData } from "react-router";
-import { WidgetData } from "../../types/WidgetData";
-import dayjs from "dayjs";
 import AddHistoryItemModal from "./AddHistoryItemModal";
 import {
   BorderedIconButton,
@@ -10,7 +7,6 @@ import {
 } from "../../components/IconButton/IconButton";
 import {
   CloseOverlayButton,
-  ModalState,
   ModalStateContext,
   Overlay,
   Panel,
@@ -18,11 +14,15 @@ import {
 } from "../../components/Overlay/Overlay";
 import { useContext, useEffect, useRef, useState } from "react";
 import {
-  DefaultHistoryStore,
+  FilteredHistory,
+  History,
   HistoryItem,
-  HistoryStore,
-  HistoryStoreContext,
-} from "../../stores/history";
+  useHistoryStore,
+} from "../../stores/history/HistoryStoreV2";
+import {
+  historyPeriodStart,
+  historyQueryFilters,
+} from "../../stores/history/HistoryFilters";
 import { observer } from "mobx-react-lite";
 import { HistoryItemComponent } from "./HistoryItem";
 import CloseIcon from "../../icons/CloseIcon";
@@ -35,10 +35,8 @@ import ConnectedServices from "../../components/ConnectedServices/ConnectedServi
 import ConnectionErrorsPanel from "../../components/ConnectionErrorsPanel/ConnectionErrorsPanel";
 import { DefaultNewsStore, NewsStore } from "../../stores/NewsStore";
 import Marquee from "react-fast-marquee";
-import SecondaryButton from "../../components/Button/SecondaryButton";
 import { useTranslation } from "react-i18next";
 import SubActionButton from "../../components/Button/SubActionButton";
-import LabeledContainer from "../../components/LabeledContainer/LabeledContainer";
 import {
   HistoryWidgetSettings,
   HistoryWidgetSettingsContenxt,
@@ -49,8 +47,8 @@ import {
   exportEmoteCache,
   importEmoteCache,
 } from "../../emoteCacheWorker";
-
-const dateFormat = "DD/MM/YYYY HH:mm";
+import { useModal } from "../../components/Overlay/UseModal";
+import { useRequest } from "ahooks";
 
 const GROUPABLE_COMBINATIONS: { event: string; system: string }[] = [
   { event: "follow", system: "Boosty" },
@@ -113,63 +111,66 @@ function groupConsecutiveItems(items: HistoryItem[]): HistoryItemGroup[] {
   return groups;
 }
 
-const HistoryItemList = observer(({}: {}) => {
-  const { t } = useTranslation();
-  const historyStore = useContext(HistoryStoreContext);
-  const settings = new HistoryWidgetSettings();
-  settings.set("showRequests", true);
-  settings.set("showGoals", true);
+const HistoryItemList = observer(
+  ({ today, history }: { today: string; history: History }) => {
+    const { t } = useTranslation();
+    const settings = new HistoryWidgetSettings();
+    settings.set("showRequests", true);
+    settings.set("showGoals", true);
 
-  const groups = groupConsecutiveItems(historyStore?.items ?? []);
+    const items = history.items ?? [];
 
-  return (
-    <HistoryWidgetSettingsContenxt.Provider value={settings}>
-      <Flex vertical gap={3}>
-        {groups.map((group, groupIndex) => {
-          const isFirstItem = groupIndex === 0;
-          const firstGroupItem = group.items[0];
-          const firstGroupItemDate = firstGroupItem.date;
-          const prevGroup = groups[groupIndex - 1];
-          const prevGroupFirstItemDate = prevGroup?.items[0]?.date;
+    if (items.length === 0) {
+      return (
+        <HistoryWidgetSettingsContenxt.Provider value={settings}>
+          <Flex justify="center" style={{ padding: "24px 0" }}>
+            <Typography.Text type="secondary">
+              {t("history-empty")}
+            </Typography.Text>
+          </Flex>
+        </HistoryWidgetSettingsContenxt.Provider>
+      );
+    }
 
-          return (
-            <div key={`group-${groupIndex}`}>
-              {isFirstItem && firstGroupItemDate === historyStore?.today && (
-                <div className={`${classes.historyday}`}>
-                  {t("history-today", { date: firstGroupItemDate })}
-                </div>
-              )}
-              {isFirstItem && firstGroupItemDate !== historyStore?.today && (
-                <div className={`${classes.historyday}`}>
-                  {firstGroupItemDate}
-                </div>
-              )}
-              {!isFirstItem &&
-                firstGroupItemDate !== prevGroupFirstItemDate && (
+    const groups = groupConsecutiveItems(items);
+
+    return (
+      <HistoryWidgetSettingsContenxt.Provider value={settings}>
+        <Flex vertical gap={3}>
+          {groups.map((group, groupIndex) => {
+            const isFirstItem = groupIndex === 0;
+            const firstGroupItem = group.items[0];
+            const firstGroupItemDate = firstGroupItem.date;
+            const prevGroup = groups[groupIndex - 1];
+            const prevGroupFirstItemDate = prevGroup?.items[0]?.date;
+
+            return (
+              <div key={`group-${groupIndex}`}>
+                {isFirstItem && firstGroupItemDate === today && (
+                  <div className={`${classes.historyday}`}>
+                    {t("history-today", { date: firstGroupItemDate })}
+                  </div>
+                )}
+                {isFirstItem && firstGroupItemDate !== today && (
                   <div className={`${classes.historyday}`}>
                     {firstGroupItemDate}
                   </div>
                 )}
-              <HistoryItemComponent groupedItems={group.items} />
-            </div>
-          );
-        })}
-        {historyStore?.isRefreshing && <Spin />}
-        {!historyStore?.isRefreshing && historyStore?.hasNext() && (
-          <Flex
-            className={`${classes.loadmore}`}
-            justify="center"
-            align="center"
-          >
-            <SecondaryButton onClick={() => historyStore?.next()}>
-              {t("history-load-more")}
-            </SecondaryButton>
-          </Flex>
-        )}
-      </Flex>
-    </HistoryWidgetSettingsContenxt.Provider>
-  );
-});
+                {!isFirstItem &&
+                  firstGroupItemDate !== prevGroupFirstItemDate && (
+                    <div className={`${classes.historyday}`}>
+                      {firstGroupItemDate}
+                    </div>
+                  )}
+                <HistoryItemComponent groupedItems={group.items} />
+              </div>
+            );
+          })}
+        </Flex>
+      </HistoryWidgetSettingsContenxt.Provider>
+    );
+  },
+);
 
 const NewsLineComponent = observer(({}) => {
   const { t } = useTranslation();
@@ -228,19 +229,21 @@ const SwitchComponent = ({
 };
 
 export const HistoryComponent = observer(
-  ({ showHeader }: { showHeader: boolean }) => {
-    const parentModalState = useContext(ModalStateContext);
-    const [dialogState] = useState<ModalState>(
-      () => new ModalState(parentModalState),
-    );
+  ({
+    today,
+    history,
+    showHeader,
+    onExport,
+  }: {
+    today: string;
+    history: FilteredHistory;
+    showHeader: boolean;
+    onExport?: () => void;
+  }) => {
+    const { modalState } = useModal();
     const { t } = useTranslation();
 
-    const historyStore = useContext(HistoryStoreContext);
-    const widgetStore = useContext(WidgetStoreContext);
-    const [premoderation, setPremoderation] = useState<boolean>(() => false);
-    const [showFilters, setShowFilters] = useState<boolean>(false);
     const emoteImportInputRef = useRef<HTMLInputElement>(null);
-
     const handleExportEmotes = async () => {
       try {
         const data = await exportEmoteCache();
@@ -260,7 +263,6 @@ export const HistoryComponent = observer(
         log.error(error, "Failed to export emote cache");
       }
     };
-
     const handleImportEmotes = async (file: File) => {
       try {
         const text = await file.text();
@@ -274,6 +276,8 @@ export const HistoryComponent = observer(
       }
     };
 
+    const widgetStore = useContext(WidgetStoreContext);
+    const [premoderation, setPremoderation] = useState<boolean>(() => false);
     useEffect(() => {
       const alerts = widgetStore.search({ type: "payment-alerts" });
       if (!alerts) {
@@ -303,373 +307,371 @@ export const HistoryComponent = observer(
       });
     }, [widgetStore.list]);
 
-    return historyStore ? (
-      <>
-        <ModalStateContext.Provider value={dialogState}>
-          <Overlay>
-            <Panel>
-              <Flex justify="space-between" className="full-width">
-                <div className={`${classes.title}`}>
-                  {t("history-display-settings")}
-                </div>
-                <CloseOverlayButton />
-              </Flex>
-              <Subtitle>
-                {t("history-display-settings-description")}
-              </Subtitle>
-              <div className={`${classes.filters}`}>
-                <Flex className={`${classes.filterpanel}`} vertical>
-                  <div className={`${classes.filtersection}`}>
-                    {t("history-group-donations")}
-                  </div>
-                  <div className={`${classes.filterlist}`}>
-                    <SwitchComponent
-                      value={historyStore.showODA}
-                      label="ODA"
-                      onChange={(update) => {
-                        historyStore.showODA = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showDonationAlerts}
-                      label="DonationAlerts"
-                      onChange={(update) =>
-                        (historyStore.showDonationAlerts = update)
-                      }
-                    />
-                    <SwitchComponent
-                      value={historyStore.showDonatePay}
-                      label="DonatePay.ru"
-                      onChange={(update) =>
-                        (historyStore.showDonatePay = update)
-                      }
-                    />
-                    <SwitchComponent
-                      value={historyStore.showDonatePayEu}
-                      label="DonatePay.eu"
-                      onChange={(update) =>
-                        (historyStore.showDonatePayEu = update)
-                      }
-                    />
-                    <SwitchComponent
-                      value={historyStore.showDonateX}
-                      label="DonateX"
-                      onChange={(update) => (historyStore.showDonateX = update)}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showTribute}
-                      label="Tribute"
-                      onChange={(update) => (historyStore.showTribute = update)}
-                    />
-                  </div>
-                </Flex>
-                <Flex className={`${classes.filterpanel}`} vertical>
-                  <div className={`${classes.filtersection}`}>Boosty</div>
-                  <div className={`${classes.filterlist}`}>
-                    <SwitchComponent
-                      value={historyStore.showBoostySubs}
-                      label="history-toggle-boosty-subs"
-                      onChange={(update) => {
-                        historyStore.showBoostySubs = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showBoostyFollows}
-                      label="history-toggle-boosty-follows"
-                      onChange={(update) => {
-                        historyStore.showBoostyFollows = update;
-                      }}
-                    />
-                  </div>
-                </Flex>
-                <Flex className={`${classes.filterpanel}`} vertical>
-                  <div className={`${classes.filtersection}`}>Meme Alerts</div>
-                  <div className={`${classes.filterlist}`}>
-                    <SwitchComponent
-                      value={historyStore.showMemeAlertsCoins}
-                      label="history-toggle-meme-alerts-purchases"
-                      onChange={(update) => {
-                        historyStore.showMemeAlertsCoins = update;
-                      }}
-                    />
-                  </div>
-                </Flex>
-                <Flex className={`${classes.filterpanel}`} vertical>
-                  <div className={`${classes.filtersection}`}>Twitch</div>
-                  <div className={`${classes.filterlist}`}>
-                    <SwitchComponent
-                      value={historyStore.showTwitchFollows}
-                      label="history-toggle-twitch-followers"
-                      onChange={(update) => {
-                        historyStore.showTwitchFollows = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showTwitchRaids}
-                      label="history-toggle-twitch-raids"
-                      onChange={(update) => {
-                        historyStore.showTwitchRaids = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showTwitchCheers}
-                      label="history-toggle-twitch-cheers"
-                      onChange={(update) => {
-                        historyStore.showTwitchCheers = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showTwitchSubs}
-                      label="history-toggle-twitch-subs"
-                      onChange={(update) => {
-                        historyStore.showTwitchSubs = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showTwitchSubGifts}
-                      label="history-toggle-twitch-sub-gifts"
-                      onChange={(update) => {
-                        historyStore.showTwitchSubGifts = update;
-                      }}
-                    />
-                  </div>
-                </Flex>
-                <Flex className={`${classes.filterpanel}`} vertical>
-                  <div className={`${classes.filtersection}`}>Kick</div>
-                  <div className={`${classes.filterlist}`}>
-                    <SwitchComponent
-                      value={historyStore.showKickFollows}
-                      label="history-toggle-kick-follows"
-                      onChange={(update) => {
-                        historyStore.showKickFollows = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showKickGifts}
-                      label="history-toggle-kick-gifts"
-                      onChange={(update) => {
-                        historyStore.showKickGifts = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showKickSubs}
-                      label="history-toggle-kick-subs"
-                      onChange={(update) => {
-                        historyStore.showKickSubs = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showKickSubGifts}
-                      label="history-toggle-kick-sub-gifts"
-                      onChange={(update) => {
-                        historyStore.showKickSubGifts = update;
-                      }}
-                    />
-                  </div>
-                </Flex>
-                <Flex className={`${classes.filterpanel}`} vertical>
-                  <div className={`${classes.filtersection}`}>VK Live</div>
-                  <div className={`${classes.filterlist}`}>
-                    <SwitchComponent
-                      value={historyStore.showVKLiveFollows}
-                      label="history-toggle-vklive-follows"
-                      onChange={(update) => {
-                        historyStore.showVKLiveFollows = update;
-                      }}
-                    />
-                    <SwitchComponent
-                      value={historyStore.showVKLiveSubs}
-                      label="history-toggle-vklive-subs"
-                      onChange={(update) => {
-                        historyStore.showVKLiveSubs = update;
-                      }}
-                    />
-                  </div>
-                </Flex>
+    return (
+      <ModalStateContext.Provider value={modalState}>
+        <Overlay>
+          <Panel>
+            <Flex justify="space-between" className="full-width">
+              <div className={`${classes.title}`}>
+                {t("history-display-settings")}
               </div>
-            </Panel>
-          </Overlay>
-          <Flex justify="space-between" align="center" gap={12} wrap>
-            {showHeader && (
-              <h1 className={`${classes.header}`}>{t("menu-history")}</h1>
-            )}
-            {!showHeader && <ConnectedServices />}
-            <Flex gap={3} className={`${classes.headerbuttons}`}>
-              {!showHeader &&
-                widgetStore.search({
-                  type: "chat",
-                }).length > 0 && (
-                  <>
-                    <BorderedIconButton onClick={handleExportEmotes}>
-                      <span
-                        className={`material-symbols-sharp ${classes.iconbutton}`}
-                      >
-                        archive
-                      </span>
-                    </BorderedIconButton>
-                    <input
-                      ref={emoteImportInputRef}
-                      type="file"
-                      accept="application/json"
-                      style={{ display: "none" }}
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) {
-                          handleImportEmotes(file);
-                        }
-                        event.target.value = "";
-                      }}
-                    />
-                    <BorderedIconButton
-                      onClick={() => emoteImportInputRef.current?.click()}
-                    >
-                      <span
-                        className={`material-symbols-sharp ${classes.iconbutton}`}
-                      >
-                        restore_from_trash
-                      </span>
-                    </BorderedIconButton>
-                  </>
-                )}
-              {!showHeader &&
-                widgetStore.list.filter(
-                  (widget) => widget.type === "payment-alerts",
-                ).length > 0 && (
-                  <Flex
-                    align="center"
-                    justify="center"
-                    gap={6}
-                    className={`${classes.premoderationbutton}`}
-                  >
-                    <Flex align="center">
-                      <span
-                        className={`material-symbols-sharp ${classes.iconbutton}`}
-                      >
-                        local_police
-                      </span>
-                      <div className={`${classes.moderationlabel}`}>
-                        {t("history-premoderation")}
-                      </div>
-                    </Flex>
-                    <Switch
-                      value={premoderation}
-                      onChange={(update) => {
-                        widgetStore
-                          .search({ type: "payment-alerts" })
-                          .forEach((widget) => {
-                            const property = widget.config.get(
-                              "premoderation",
-                            ) as PremoderationProperty | undefined;
-                            if (!property) {
-                              return;
-                            }
-                            property.value = produce(
-                              toJS(property.value),
-                              (draft) => {
-                                draft.enabled = update;
-                              },
-                            );
-                            widget.save().then(() => setPremoderation(update));
-                          });
-                      }}
-                    />
-                  </Flex>
-                )}
-              {showHeader && (
-                <SubActionButton
-                  onClick={() => setShowFilters((old) => !old)}
-                  icon={
-                    <span className={`material-symbols-sharp`}>search</span>
-                  }
-                >
-                  {t("button-find")}
-                </SubActionButton>
-              )}
-              <AddHistoryItemModal compact={!showHeader} />
-              {showHeader && (
-                <SubActionButton
-                  onClick={() => {
-                    historyStore.export();
-                  }}
-                  icon={
-                    <span className={`material-symbols-sharp`}>download</span>
-                  }
-                >
-                  {t("button-export")}
-                </SubActionButton>
-              )}
-              <BorderedIconButton
-                onClick={() => {
-                  dialogState.show = true;
-                }}
-              >
-                <span
-                  className={`material-symbols-sharp ${classes.iconbutton}`}
-                >
-                  tune
-                </span>
-              </BorderedIconButton>
+              <CloseOverlayButton />
             </Flex>
-          </Flex>
-          {showFilters && (
-            <Flex vertical gap={9} className={`${classes.searchfilters}`}>
-              <LabeledContainer displayName="common-date">
-                <Flex
-                  gap={18}
-                  align="center"
-                  className={`${classes.searchline}`}
-                >
-                  <DatePicker
-                    value={
-                      historyStore.after ? dayjs(historyStore.after) : null
-                    }
-                    className="full-width"
-                    showTime
-                    format={dateFormat}
-                    onChange={(value) => {
-                      historyStore.after = value?.toDate();
+            <Subtitle>{t("history-display-settings-description")}</Subtitle>
+            <div className={`${classes.filters}`}>
+              <Flex className={`${classes.filterpanel}`} vertical>
+                <div className={`${classes.filtersection}`}>
+                  {t("history-group-donations")}
+                </div>
+                <div className={`${classes.filterlist}`}>
+                  <SwitchComponent
+                    value={history.flags.showODA}
+                    label="ODA"
+                    onChange={(update) => {
+                      history.setFlag("showODA", update);
                     }}
                   />
-                  <div> - </div>
-                  <DatePicker
-                    value={
-                      historyStore.before ? dayjs(historyStore.before) : null
+                  <SwitchComponent
+                    value={history.flags.showDonationAlerts}
+                    label="DonationAlerts"
+                    onChange={(update) =>
+                      history.setFlag("showDonationAlerts", update)
                     }
-                    className="full-width"
-                    showTime
-                    format={dateFormat}
-                    onChange={(value) => {
-                      historyStore.before = value?.toDate();
+                  />
+                  <SwitchComponent
+                    value={history.flags.showDonatePay}
+                    label="DonatePay.ru"
+                    onChange={(update) =>
+                      history.setFlag("showDonatePay", update)
+                    }
+                  />
+                  <SwitchComponent
+                    value={history.flags.showDonatePayEu}
+                    label="DonatePay.eu"
+                    onChange={(update) =>
+                      history.setFlag("showDonatePayEu", update)
+                    }
+                  />
+                  <SwitchComponent
+                    value={history.flags.showDonateX}
+                    label="DonateX"
+                    onChange={(update) =>
+                      history.setFlag("showDonateX", update)
+                    }
+                  />
+                  <SwitchComponent
+                    value={history.flags.showTribute}
+                    label="Tribute"
+                    onChange={(update) =>
+                      history.setFlag("showTribute", update)
+                    }
+                  />
+                </div>
+              </Flex>
+              <Flex className={`${classes.filterpanel}`} vertical>
+                <div className={`${classes.filtersection}`}>Boosty</div>
+                <div className={`${classes.filterlist}`}>
+                  <SwitchComponent
+                    value={history.flags.showBoostySubs}
+                    label="history-toggle-boosty-subs"
+                    onChange={(update) => {
+                      history.setFlag("showBoostySubs", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showBoostyFollows}
+                    label="history-toggle-boosty-follows"
+                    onChange={(update) => {
+                      history.setFlag("showBoostyFollows", update);
+                    }}
+                  />
+                </div>
+              </Flex>
+              <Flex className={`${classes.filterpanel}`} vertical>
+                <div className={`${classes.filtersection}`}>Meme Alerts</div>
+                <div className={`${classes.filterlist}`}>
+                  <SwitchComponent
+                    value={history.flags.showMemeAlertsCoins}
+                    label="history-toggle-meme-alerts-purchases"
+                    onChange={(update) => {
+                      history.setFlag("showMemeAlertsCoins", update);
+                    }}
+                  />
+                </div>
+              </Flex>
+              <Flex className={`${classes.filterpanel}`} vertical>
+                <div className={`${classes.filtersection}`}>Twitch</div>
+                <div className={`${classes.filterlist}`}>
+                  <SwitchComponent
+                    value={history.flags.showTwitchFollows}
+                    label="history-toggle-twitch-followers"
+                    onChange={(update) => {
+                      history.setFlag("showTwitchFollows", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showTwitchRaids}
+                    label="history-toggle-twitch-raids"
+                    onChange={(update) => {
+                      history.setFlag("showTwitchRaids", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showTwitchCheers}
+                    label="history-toggle-twitch-cheers"
+                    onChange={(update) => {
+                      history.setFlag("showTwitchCheers", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showTwitchSubs}
+                    label="history-toggle-twitch-subs"
+                    onChange={(update) => {
+                      history.setFlag("showTwitchSubs", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showTwitchSubGifts}
+                    label="history-toggle-twitch-sub-gifts"
+                    onChange={(update) => {
+                      history.setFlag("showTwitchSubGifts", update);
+                    }}
+                  />
+                </div>
+              </Flex>
+              <Flex className={`${classes.filterpanel}`} vertical>
+                <div className={`${classes.filtersection}`}>Kick</div>
+                <div className={`${classes.filterlist}`}>
+                  <SwitchComponent
+                    value={history.flags.showKickFollows}
+                    label="history-toggle-kick-follows"
+                    onChange={(update) => {
+                      history.setFlag("showKickFollows", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showKickGifts}
+                    label="history-toggle-kick-gifts"
+                    onChange={(update) => {
+                      history.setFlag("showKickGifts", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showKickSubs}
+                    label="history-toggle-kick-subs"
+                    onChange={(update) => {
+                      history.setFlag("showKickSubs", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showKickSubGifts}
+                    label="history-toggle-kick-sub-gifts"
+                    onChange={(update) => {
+                      history.setFlag("showKickSubGifts", update);
+                    }}
+                  />
+                </div>
+              </Flex>
+              <Flex className={`${classes.filterpanel}`} vertical>
+                <div className={`${classes.filtersection}`}>VK Live</div>
+                <div className={`${classes.filterlist}`}>
+                  <SwitchComponent
+                    value={history.flags.showVKLiveFollows}
+                    label="history-toggle-vklive-follows"
+                    onChange={(update) => {
+                      history.setFlag("showVKLiveFollows", update);
+                    }}
+                  />
+                  <SwitchComponent
+                    value={history.flags.showVKLiveSubs}
+                    label="history-toggle-vklive-subs"
+                    onChange={(update) => {
+                      history.setFlag("showVKLiveSubs", update);
+                    }}
+                  />
+                </div>
+              </Flex>
+            </div>
+          </Panel>
+        </Overlay>
+        <Flex justify="space-between" align="center" gap={12} wrap>
+          {showHeader && (
+            <h1 className={`${classes.header}`}>{t("menu-history")}</h1>
+          )}
+          {!showHeader && <ConnectedServices />}
+          <Flex gap={3} className={`${classes.headerbuttons}`}>
+            {!showHeader &&
+              widgetStore.search({
+                type: "chat",
+              }).length > 0 && (
+                <>
+                  <BorderedIconButton onClick={handleExportEmotes}>
+                    <span
+                      className={`material-symbols-sharp ${classes.iconbutton}`}
+                    >
+                      archive
+                    </span>
+                  </BorderedIconButton>
+                  <input
+                    ref={emoteImportInputRef}
+                    type="file"
+                    accept="application/json"
+                    style={{ display: "none" }}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) {
+                        handleImportEmotes(file);
+                      }
+                      event.target.value = "";
+                    }}
+                  />
+                  <BorderedIconButton
+                    onClick={() => emoteImportInputRef.current?.click()}
+                  >
+                    <span
+                      className={`material-symbols-sharp ${classes.iconbutton}`}
+                    >
+                      restore_from_trash
+                    </span>
+                  </BorderedIconButton>
+                </>
+              )}
+            {!showHeader &&
+              widgetStore.list.filter(
+                (widget) => widget.type === "payment-alerts",
+              ).length > 0 && (
+                <Flex
+                  align="center"
+                  justify="center"
+                  gap={6}
+                  className={`${classes.premoderationbutton}`}
+                >
+                  <Flex align="center">
+                    <span
+                      className={`material-symbols-sharp ${classes.iconbutton}`}
+                    >
+                      local_police
+                    </span>
+                    <div className={`${classes.moderationlabel}`}>
+                      {t("history-premoderation")}
+                    </div>
+                  </Flex>
+                  <Switch
+                    value={premoderation}
+                    onChange={(update) => {
+                      widgetStore
+                        .search({ type: "payment-alerts" })
+                        .forEach((widget) => {
+                          const property = widget.config.get(
+                            "premoderation",
+                          ) as PremoderationProperty | undefined;
+                          if (!property) {
+                            return;
+                          }
+                          property.value = produce(
+                            toJS(property.value),
+                            (draft) => {
+                              draft.enabled = update;
+                            },
+                          );
+                          widget.save().then(() => setPremoderation(update));
+                        });
                     }}
                   />
                 </Flex>
-              </LabeledContainer>
-            </Flex>
-          )}
-          {!showHeader && <ConnectionErrorsPanel />}
-          {!showHeader && <NewsLineComponent />}
-          <HistoryItemList />
-        </ModalStateContext.Provider>
-      </>
-    ) : (
-      <></>
+              )}
+            <AddHistoryItemModal compact={!showHeader} />
+            {showHeader && onExport && (
+              <SubActionButton
+                onClick={onExport}
+                icon={
+                  <span className={`material-symbols-sharp`}>download</span>
+                }
+              >
+                {t("button-export")}
+              </SubActionButton>
+            )}
+            <BorderedIconButton
+              onClick={() => {
+                modalState.show = true;
+              }}
+            >
+              <span className={`material-symbols-sharp ${classes.iconbutton}`}>
+                tune
+              </span>
+            </BorderedIconButton>
+          </Flex>
+        </Flex>
+        {!showHeader && <ConnectionErrorsPanel />}
+        {!showHeader && <NewsLineComponent />}
+        <HistoryItemList today={today} history={history} />
+      </ModalStateContext.Provider>
     );
   },
 );
 
 export const HistoryPage = observer(({}) => {
-  const { recipientId, conf } = useLoaderData() as WidgetData;
-  const token = localStorage.getItem("access-token");
-  if (!token) {
-    throw new Error("No token");
-  }
-  const [store] = useState<HistoryStore>(
-    () => new DefaultHistoryStore(token, recipientId, `history-page`, conf),
+  const { t } = useTranslation();
+  const { store } = useHistoryStore();
+
+  const { data, loading, error, refresh } = useRequest(() =>
+    store
+      .get({ period: { unit: "week", amount: 1 }, amount: 50 })
+      .then((history) => new FilteredHistory("history-page", history)),
   );
 
-  return (
-    <HistoryStoreContext.Provider value={store}>
-      <HistoryComponent showHeader={true} />
-    </HistoryStoreContext.Provider>
-  );
+  const handleExport = async () => {
+    if (!data) {
+      return;
+    }
+    const { events, systems } = historyQueryFilters(data.flags);
+    const after = historyPeriodStart(
+      data.flags.period,
+      data.flags.customPeriod,
+    );
+    try {
+      await store.export({
+        after: after?.toISOString(),
+        events,
+        systems,
+      });
+    } catch (error) {
+      log.error(error, "failed to export history");
+    }
+  };
+
+  if (data) {
+    return (
+      <HistoryComponent
+        today={store.today}
+        history={data}
+        showHeader={true}
+        onExport={handleExport}
+      />
+    );
+  }
+  if (error) {
+    return (
+      <Flex
+        vertical
+        align="center"
+        justify="center"
+        gap={12}
+        style={{ minHeight: 240 }}
+      >
+        <Typography.Text type="danger">
+          {t("history-load-error")}
+        </Typography.Text>
+        <Button onClick={refresh}>{t("common-retry")}</Button>
+      </Flex>
+    );
+  }
+  if (loading) {
+    return (
+      <Flex justify="center" align="center" style={{ minHeight: 240 }}>
+        <Spin size="large" />
+      </Flex>
+    );
+  }
+  return null;
 });

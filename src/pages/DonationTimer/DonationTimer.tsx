@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import classes from "./DonationTimer.module.css";
 import { DonationTimerWidgetSettings } from "../../components/ConfigurationPage/widgetsettings/DonationTimerWidgetSettings";
 import { Flex } from "antd";
-import { HistoryStore } from "../../stores/history";
+import { History, HistoryItem } from "../../stores/history";
 import { observer } from "mobx-react-lite";
 import { reaction, toJS } from "mobx";
 import { log } from "../../logging";
@@ -13,30 +13,30 @@ import { TextRenderer } from "../../components/Renderer/TextRenderer";
 export const DonationTimer = observer(
   ({
     settings,
-    store,
+    history,
   }: {
     settings: DonationTimerWidgetSettings;
-    store: HistoryStore;
+    history: History;
   }) => {
     const [lastDonationTime, setLastDonationTime] = useState<Date | null>(null);
     const [time, setTime] = useState<String>("");
 
     useEffect(() => {
       setLastDonationTime(new Date());
-      if (!settings.resetOnLoad) {
-        reaction(
-          () => store.items.at(0),
-          (item) => {
-            log.debug({ item: toJS(item) }, "timer reaction");
-            if (item?.timestamp) {
-              const date = new Date(item?.timestamp);
-              log.debug({ date: date }, "setting timer date");
-              setLastDonationTime(date);
-            }
-          },
-        );
+      if (settings.resetOnLoad) {
+        return;
       }
-    }, [store, settings.resetOnLoad]);
+      const applyItem = (item: HistoryItem | undefined) => {
+        log.debug({ item: toJS(item) }, "timer reaction");
+        if (item?.timestamp) {
+          const date = new Date(item?.timestamp);
+          log.debug({ date: date }, "setting timer date");
+          setLastDonationTime(date);
+        }
+      };
+      applyItem(history.items.at(0));
+      return reaction(() => history.items.at(0), applyItem);
+    }, [history, settings.resetOnLoad]);
 
     useEffect(() => {
       const intervalId = setInterval(() => {

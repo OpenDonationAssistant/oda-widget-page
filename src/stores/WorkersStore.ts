@@ -1,6 +1,9 @@
 import { makeAutoObservable } from "mobx";
-import { sendMessageToWorker } from "../worker";
-import { onWorkerMessage } from "../worker";
+import {
+  onWorkerControlMessage,
+  sendMessageToWorker,
+  type WorkerControlMessage,
+} from "../worker";
 
 export interface WorkerStatusMessage {
   type: "HandlerStarted" | "HandlerError";
@@ -39,17 +42,17 @@ export class DefaultWorkersStore {
 
   constructor() {
     makeAutoObservable(this);
-    this.unsubscribe = onWorkerMessage(this.onMessage);
+    this.unsubscribe = onWorkerControlMessage(this.onMessage);
     this.refresh();
     this.timer = window.setInterval(() => this.refresh(), 5000);
   }
 
-  private onMessage = (data: any) => {
-    if (!data || data.type !== "WorkersStatus" || !data.statuses) {
+  private onMessage = (message: WorkerControlMessage) => {
+    if (message.type !== "WorkersStatus" || !message.statuses) {
       return;
     }
-    this._connected = getConnectedServices(data.statuses);
-    this._errors = getErrors(data.statuses);
+    this._connected = getConnectedServices(message.statuses);
+    this._errors = getErrors(message.statuses);
   };
 
   public refresh() {

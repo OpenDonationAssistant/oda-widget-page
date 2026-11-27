@@ -4,7 +4,7 @@ import { Event, EventBus, Variable } from "../../../bus/EventBus";
 import { uuidv7 } from "uuidv7";
 import { reportError, reportStarted } from "../worker-status";
 import {
-  AddHistoryItemApiAddHistoryItemCommand,
+  AddHistoryItemCommand,
   addHistoryItem,
 } from "@opendonationassistant/history-service";
 import type { TokenDto } from "../systems";
@@ -189,7 +189,7 @@ function handleTipEvent(
   );
 
   // ── 1. Persist to HistoryService as a payment event ──────────────
-  const command: AddHistoryItemApiAddHistoryItemCommand = {
+  const command: AddHistoryItemCommand = {
     nickname: tip.user.username,
     recipientId,
     amount: toOdaAmount(tip.amount, tip.currency),

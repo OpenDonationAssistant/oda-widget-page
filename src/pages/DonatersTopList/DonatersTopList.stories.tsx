@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-webpack5";
+import { expect, within } from "storybook/test";
 import { DonatersTopList } from "./DonatersTopList";
 import {
   createMockSettings,
   createMockTopListStore,
   createEmptyTopListStore,
-  createMockHistoryStore,
-  createMockHistoryItems,
+  createMockHistory,
+  createMockHistoryItem,
   MockVariableStoreProvider,
 } from "./DonatersTopList.test-utils";
 
@@ -45,7 +46,21 @@ export const Default: Story = {
   args: {
     settings: createMockSettings(),
     topListStore: createMockTopListStore(),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+
+    // "Top" mode renders topListStore.list (not history), capped by topsize=5.
+    expect(canvas.getByText("donater #1 - 30000 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("donater #2 - 2000 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("donater #3 - 100 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("donater #4 - 100 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("donater #5 - 100 RUB")).toBeInTheDocument();
+    expect(canvas.getAllByText(/^donater #\d+ - \d+ RUB$/)).toHaveLength(5);
+
+    // "Top" mode ignores the `history` prop entirely.
+    expect(canvas.queryByText("recent-donater-1")).toBeNull();
   },
 };
 
@@ -60,9 +75,69 @@ export const LastDonations: Story = {
       topsize: 3,
     }),
     topListStore: createEmptyTopListStore(),
-    historyStore: createMockHistoryStore(),
+    history: createMockHistory(),
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+
+    // "Last" mode maps history.items to {nickname, amount: amount.major}.
+    expect(canvas.getByText("recent-donater-1 - 500 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("recent-donater-2 - 1500 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("recent-donater-3 - 250 RUB")).toBeInTheDocument();
+    expect(canvas.getAllByText(/^recent-donater-/)).toHaveLength(3);
+
+    // "Last" mode ignores topListStore.list.
+    expect(canvas.queryByText(/^donater #/)).toBeNull();
   },
 };
+
+/* ────────────────────────────────────────────────
+   LastTypeUsesPreFilteredHistory — the widget no
+   longer applies the day/month date window itself.
+   Period filtering moved to the data source
+   (the page calls historyStore.get({ period })),
+   so the widget renders whatever `history.items`
+   it receives — including rows older than the
+   selected period.
+   ──────────────────────────────────────────────── */
+export const LastTypeUsesPreFilteredHistory: Story = {
+  args: {
+    settings: createMockSettings({
+      type: "Last",
+      period: "day",
+      topsize: 5,
+    }),
+    topListStore: createEmptyTopListStore(),
+    history: createMockHistory([
+      createMockHistoryItem({
+        id: "h-old",
+        nickname: "old-donater",
+        amount: 700,
+        timestamp: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000),
+      }),
+      createMockHistoryItem({
+        id: "h-new",
+        nickname: "new-donater",
+        amount: 900,
+      }),
+    ]),
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+
+    // A 60-day-old donation is still rendered with period="day": the widget
+    // trusts the pre-filtered history passed by the page and never re-filters.
+    expect(canvas.getByText("old-donater - 700 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("new-donater - 900 RUB")).toBeInTheDocument();
+
+    // Records preserve the order of `history.items`.
+    const labels = canvas
+      .getAllByText(/^(old|new)-donater - \d+ RUB$/)
+      .map((label: HTMLElement) => label.textContent);
+    expect(labels).toEqual(["old-donater - 700 RUB", "new-donater - 900 RUB"]);
+  },
+};
+
 
 /* ────────────────────────────────────────────────
    WithCarousel — carousel paging through donators
@@ -90,7 +165,7 @@ export const WithCarousel: Story = {
       { nickname: "eta", amount: 500 },
       { nickname: "theta", amount: 100 },
     ]),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
   },
 };
 
@@ -109,7 +184,7 @@ export const HorizontalLayout: Story = {
       { nickname: "gamma", amount: 10000 },
       { nickname: "delta", amount: 5000 },
     ]),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
   },
 };
 
@@ -127,7 +202,7 @@ export const CustomStyling: Story = {
       { nickname: "dolphin", amount: 50000 },
       { nickname: "seal", amount: 25000 },
     ]),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
   },
   render: (args) => (
     <DonatersTopList
@@ -206,7 +281,12 @@ export const HideEmpty: Story = {
   args: {
     settings: createMockSettings({ hideEmpty: true }),
     topListStore: createEmptyTopListStore(),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    // hideEmpty renders nothing at all: the story root only holds the
+    // decorator wrapper, so its whole text content is empty.
+    expect(canvasElement.innerText.trim()).toBe("");
   },
 };
 
@@ -217,7 +297,15 @@ export const EmptyVisible: Story = {
   args: {
     settings: createMockSettings({ hideEmpty: false }),
     topListStore: createEmptyTopListStore(),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+
+    // hideEmpty=false keeps the widget (and its header) mounted...
+    expect(canvas.getByText(/Top Donat(ors|ers)/)).toBeInTheDocument();
+    // ...but there is no record to show.
+    expect(canvas.queryByText(/^donater #/)).toBeNull();
   },
 };
 
@@ -233,7 +321,20 @@ export const ManyDonaters: Story = {
   args: {
     settings: createMockSettings({ topsize: 20 }),
     topListStore: createMockTopListStore(manyDonaters),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+
+    // topsize=20, no carousel: every record renders exactly once (this widget
+    // is not a marquee, so exact counts are safe).
+    const labels = canvas.getAllByText(/^donater-\d+ - \d+ RUB$/);
+    expect(labels).toHaveLength(20);
+    expect(
+      new Set(labels.map((label: HTMLElement) => label.textContent)).size,
+    ).toBe(20);
+    expect(canvas.getByText("donater-1 - 100000 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("donater-20 - 5000 RUB")).toBeInTheDocument();
   },
 };
 
@@ -248,7 +349,17 @@ export const NoHeader: Story = {
       { nickname: "beta", amount: 750 },
       { nickname: "gamma", amount: 500 },
     ]),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+
+    // showHeader=false removes the title but keeps the records.
+    expect(canvas.queryByText(/Top Donat(ors|ers)/)).toBeNull();
+    expect(canvas.getByText("alpha - 1000 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("beta - 750 RUB")).toBeInTheDocument();
+    expect(canvas.getByText("gamma - 500 RUB")).toBeInTheDocument();
+    expect(canvas.getAllByText(/^[a-z]+ - \d+ RUB$/)).toHaveLength(3);
   },
 };
 
@@ -261,7 +372,7 @@ export const SingleItem: Story = {
     topListStore: createMockTopListStore([
       { nickname: "only-donater", amount: 99999 },
     ]),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
   },
 };
 
@@ -279,7 +390,7 @@ export const DarkTheme: Story = {
       { nickname: "🐬 Dolphin", amount: 75000 },
       { nickname: "🐟 Fish", amount: 10000 },
     ]),
-    historyStore: createMockHistoryStore([]),
+    history: createMockHistory([]),
   },
   render: (args) => (
     <DonatersTopList

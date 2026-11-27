@@ -19,7 +19,7 @@ import "@fontsource/material-symbols-sharp";
 import "@fontsource/play";
 import { config } from "./config";
 import { log, setLoglevel } from "./logging";
-import auth, { separateWidgetAuth } from "./auth";
+import auth from "./auth";
 import axios from "axios";
 import type { Params } from "react-router-dom";
 import PaymentGatewaysConfiguration from "./pages/PaymentGatewaysConfiguration/PaymentGatewaysConfiguration";
@@ -80,7 +80,10 @@ import { ApiPage } from "./pages/Api/ApiPage";
 import { AuthProvider } from "./contexts/AuthContext";
 import ChatWidgetV2Page from "./pages/ChatWidgetV2/ChatWidgetV2Page";
 import EmoteWallWidgetPage from "./pages/EmoteWall/EmoteWallWidgetPage";
-import { forwardEmotesToCache, registerEmoteCacheWorker } from "./emoteCacheWorker";
+import {
+  forwardEmotesToCache,
+  registerEmoteCacheWorker,
+} from "./emoteCacheWorker";
 
 const errorStore = new ErrorStore();
 initGlobalErrorStore(errorStore);
@@ -117,13 +120,7 @@ async function widgetSettingsLoader({
 }: {
   params: Params<"widgetId">;
 }): Promise<WidgetData> {
-  const separateSession = new URLSearchParams(window.location.search).get(
-    "separateSession",
-  );
-  const session =
-    separateSession && params.widgetId
-      ? await separateWidgetAuth(params.widgetId)
-      : await auth();
+  const session = await auth();
   let settings = {};
   if (params.widgetId) {
     settings = await axios

@@ -1,7 +1,7 @@
 import { computed, makeObservable, observable } from "mobx";
 import { uuidv7 } from "uuidv7";
-import { Event } from "../../bus/EventBus";
-import { onWorkerMessage } from "../../worker";
+import { Event } from "../../bus/Event";
+import { onEvent } from "../../worker";
 import { getRndInteger } from "../../utils";
 
 export interface FlyingEmote {
@@ -135,14 +135,13 @@ export class DefaultEmoteWallWidgetStore
 
   constructor(options: EmoteWallWidgetStoreOptions) {
     super(options);
-    this._unsubscribe = onWorkerMessage(this.onWorkerMessage);
+    this._unsubscribe = onEvent(this.handleEvent);
   }
 
-  private onWorkerMessage = (data: any) => {
-    if (!isChatMessage(data?._type)) return;
-    this.addEmotesFromEvent(
-      new Event(data._type, data._variables, data._timestamp),
-    );
+  private handleEvent = (event: Event) => {
+    if (isChatMessage(event.type)){
+      this.addEmotesFromEvent(event);
+    }
   };
 
   private addEmotesFromEvent(event: Event) {

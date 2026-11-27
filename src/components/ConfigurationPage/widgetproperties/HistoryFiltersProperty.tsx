@@ -14,8 +14,8 @@ import {
   HistoryCustomPeriod,
   HistoryFilterFlag,
   HistoryFilters,
-  HistoryPeriod,
   HistoryPeriodUnit,
+  HistoryCalendarPeriod,
 } from "../../../stores/history";
 import { DefaultWidgetProperty } from "./WidgetProperty";
 import InputNumber from "../components/InputNumber";
@@ -55,11 +55,11 @@ const HistoryFiltersPropertyComponent = observer(
               onChange={(value) => {
                 property.value = {
                   ...filters,
-                  period: value as HistoryPeriod,
+                  period: value as HistoryCalendarPeriod | undefined,
                 } as HistoryFilters;
               }}
             />
-            {filters.period === "custom" && (
+            {filters.period === undefined && (
               <Flex gap={8} align="center">
                 <InputNumber
                   min={1}

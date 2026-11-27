@@ -85,7 +85,7 @@ export class HorizontalEventsWidgetSettings extends AbstractWidgetSettings {
             animation: "none",
             animationType: "entire",
             animationSpeed: "normal",
-            shadows:[]
+            shadows: [],
           },
         }),
         new ColorProperty({
@@ -153,7 +153,7 @@ export class HorizontalEventsWidgetSettings extends AbstractWidgetSettings {
             animation: "none",
             animationType: "entire",
             animationSpeed: "normal",
-            shadows: []
+            shadows: [],
           },
         }),
         new BooleanProperty({
@@ -185,7 +185,7 @@ export class HorizontalEventsWidgetSettings extends AbstractWidgetSettings {
             underline: false,
             animationType: "entire",
             animationSpeed: "normal",
-            shadows: []
+            shadows: [],
           },
         }),
         new BooleanProperty({
@@ -217,7 +217,7 @@ export class HorizontalEventsWidgetSettings extends AbstractWidgetSettings {
             animation: "none",
             animationType: "entire",
             animationSpeed: "normal",
-            shadows:[]
+            shadows: [],
           },
         }),
         new NumberProperty({
@@ -388,7 +388,7 @@ export class HorizontalEventsWidgetSettings extends AbstractWidgetSettings {
       <div style={{ width: "100%" }}>
         <HorizontalEventsWidget
           settings={this}
-          store={new DemoHistoryStore()}
+          history={new DemoHistoryStore()}
         />
       </div>
     );

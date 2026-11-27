@@ -1,9 +1,8 @@
 import {
   defaultHistoryFilters,
+  History,
   HistoryFilters,
-  HistoryFiltersFlags,
   HistoryItem,
-  HistoryStore,
 } from "../../stores/history";
 import { HorizontalEventsWidgetSettings } from "./HorizontalEventsWidgetSettings";
 
@@ -25,6 +24,7 @@ export function createHistoryItem(
   itemSequence += 1;
   const id = `history-item-${itemSequence}`;
   return {
+    recipientId: "recipient",
     id,
     originId: id,
     amount: { major: params.amount ?? 0, minor: 0, currency: "RUB" },
@@ -42,26 +42,13 @@ export function createHistoryItem(
     date: "",
     time: "",
     active: false,
+    lastModified: "",
   };
 }
 
-export function createHistoryStore(items: HistoryItem[] = []): HistoryStore {
-  const flags: HistoryFiltersFlags = defaultHistoryFilters();
+export function createHistory(items: HistoryItem[] = []): History {
   return {
-    ...flags,
-    today: "",
-    load: () => Promise.resolve(),
-    alert: () => Promise.resolve(),
-    export: () => Promise.resolve(),
-    loadUntil: () => Promise.resolve(),
-    hasNext: () => false,
-    next: () => Promise.resolve(),
-    pageSize: 10,
-    pageNumber: 0,
     items,
-    isRefreshing: false,
-    after: null,
-    before: null,
   };
 }
 

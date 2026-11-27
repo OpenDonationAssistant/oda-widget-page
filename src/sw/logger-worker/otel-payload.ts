@@ -1,8 +1,5 @@
 import type { LogRecord, OtelResourceLogs } from "./types";
 
-/**
- * Build an OTLP-compliant payload from a batch of log records.
- */
 export function buildOtelPayload(
   recipientId: string,
   batch: LogRecord[],

@@ -1,10 +1,20 @@
 import axios from "axios";
 import { ChangeEvent, ReactNode } from "react";
 import { uuidv7 } from "uuidv7";
-import { Event } from "./bus/EventBus";
-import { onWorkerMessage, sendMessageToWorker } from "./worker";
+import { sendMessageToWorker } from "./worker";
 
 export { sendMessageToWorker };
+
+export function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(
+        request.error ??
+          new DOMException("IndexedDB request failed", "UnknownError"),
+      );
+  });
+}
 
 export class ObjectWrapper<T> {
   constructor(public value: T | null) {}
@@ -13,12 +23,6 @@ export class ObjectWrapper<T> {
 export const getRndInteger = (min: number, max: number): number => {
   return Math.floor(Math.random() * (max - min)) + min;
 };
-
-export function onEvent(fn: (event: Event) => void) {
-  return onWorkerMessage((data) => {
-    fn(new Event(data._type, data._variables, data._timestamp));
-  });
-}
 
 export async function uploadBlob(
   data: Blob | File,

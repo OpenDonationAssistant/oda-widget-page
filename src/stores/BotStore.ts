@@ -5,7 +5,6 @@ import {
 import { makeAutoObservable } from "mobx";
 import { createContext } from "react";
 import { uuidv7 } from "uuidv7";
-import { Loadable } from "../components/Loading/LoadingComponent";
 
 export class Bot {
   private _announcers: Announcer[] = [];
@@ -204,17 +203,18 @@ export class Announcer {
   }
 }
 
-export class BotStore implements Loadable {
+export class BotStore {
   private _bots: Bot[] = [];
   private _chats: Chat[] = [];
+  private _loading = false;
 
   constructor() {
     makeAutoObservable(this);
     this.refresh();
   }
 
-  public load(): Promise<void> {
-    return this.refresh();
+  public get loading(): boolean {
+    return this._loading;
   }
 
   public refreshChats(): Promise<void> {
@@ -226,6 +226,7 @@ export class BotStore implements Loadable {
   }
 
   public refresh(): Promise<void> {
+    this._loading = true;
     return Promise.all([
       this.client().accounts(),
       this.client().announcers(),
@@ -250,6 +251,8 @@ export class BotStore implements Loadable {
             this,
           ),
       );
+    }).finally(() => {
+      this._loading = false;
     });
   }
 

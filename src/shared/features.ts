@@ -4,9 +4,6 @@ export interface Feature {
   state: string;
 }
 
-/** Feature flag that gates donation handling to the service worker. */
-export const SW_DONATIONS_FEATURE = "SW_DONATIONS";
-
 /** Feature flag that gates worker log publishing to the OTEL log sink. */
 export const SW_LOGS_FEATURE = "SW_LOGS";
 

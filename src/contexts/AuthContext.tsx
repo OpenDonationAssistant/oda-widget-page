@@ -14,31 +14,23 @@ export const REFRESH_TOKEN_KEY = "refresh-token";
 export interface AuthContextValue {
   accessToken: string | null;
   refreshToken: string | null;
-  /** Persists an access token and configures the axios default Authorization header. */
   setAccessToken: (token: string | null) => void;
-  /** Persists a refresh token. */
   setRefreshToken: (token: string | null) => void;
-  /** Persists both tokens and configures the axios default Authorization header. */
   setTokens: (tokens: {
     accessToken: string | null;
     refreshToken: string | null;
   }) => void;
-  /** Removes both tokens from state and storage. */
   clearTokens: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readStored(key: string): string | null {
-  return localStorage.getItem(key);
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessTokenState] = useState<string | null>(() =>
-    readStored(ACCESS_TOKEN_KEY),
+    localStorage.getItem(ACCESS_TOKEN_KEY),
   );
   const [refreshToken, setRefreshTokenState] = useState<string | null>(() =>
-    readStored(REFRESH_TOKEN_KEY),
+    localStorage.getItem(REFRESH_TOKEN_KEY),
   );
 
   const setAccessToken = useCallback((token: string | null) => {

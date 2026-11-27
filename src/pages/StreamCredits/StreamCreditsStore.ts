@@ -1,6 +1,6 @@
 import { makeAutoObservable } from "mobx";
-import { Event } from "../../bus/EventBus";
-import { onEvent } from "../../utils";
+import { Event } from "../../bus/Event";
+import { onEvent } from "../../worker";
 
 interface CreditsState {
   donaters: string[];

@@ -1,10 +1,5 @@
 /// <reference lib="webworker" />
 
-// ── Worker status reporting ─────────────────────────────────────────
-//
-// Handlers report connection lifecycle events (started / error) into a
-// shared map keyed by handler name. The logger-worker returns the map
-// to clients that send a `GetWorkersStatus` message.
 import { addWarning, clearWarnings } from "@opendonationassistant/news-service";
 import type { MessageListenerRegistrar, WorkerMessageEvent } from "./messaging";
 import { log } from "./handlers/log";
@@ -21,8 +16,6 @@ const statuses = new Map<string, WorkerStatusMessage>();
 type StatusChangeListener = (message: WorkerStatusMessage) => void;
 const statusListeners = new Set<StatusChangeListener>();
 
-// Endpoint comes from the build-time environment, with a fallback to the
-// production gateway.
 const NEWS_API_ENDPOINT =
   process.env.REACT_APP_NEWS_API_ENDPOINT ?? "https://api.oda.digital";
 

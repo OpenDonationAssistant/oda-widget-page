@@ -4,27 +4,37 @@ import { DonationTimer } from "./DonationTimer";
 import WidgetWrapper from "../../WidgetWrapper";
 import { Widget } from "../../types/Widget";
 import { DonationTimerWidgetSettings } from "../../components/ConfigurationPage/widgetsettings/DonationTimerWidgetSettings";
+import {
+  AllHistory,
+  DONATION_ONLY_FLAGS,
+  FilteredHistory,
+  useHistoryStore,
+} from "../../stores/history";
 import { useState } from "react";
-import { DefaultHistoryStore, HistoryStore } from "../../stores/history";
-import { useAuth } from "../../contexts/AuthContext";
+import { useRequest } from "ahooks";
 
 export default function DonationTimerPage() {
-  const { settings, recipientId, conf, widgetId } =
-    useLoaderData() as WidgetData;
-  const { accessToken } = useAuth();
+  const { widgetId, settings } = useLoaderData() as WidgetData;
 
   const widgetSettings = Widget.configFromJson(
     settings,
   ) as DonationTimerWidgetSettings;
+  const { store } = useHistoryStore();
 
-  const [store] = useState<HistoryStore>(
-    () =>
-      new DefaultHistoryStore(accessToken ?? "", recipientId, widgetId, conf),
+  const { data } = useRequest(() =>
+    store
+      .get({ period: { unit: "day", amount: 7}})
+      .then(
+        (history) =>
+          new FilteredHistory(widgetId, history, DONATION_ONLY_FLAGS),
+      ),
   );
+
+  const [emptyHistory] = useState(() => new AllHistory([]));
 
   return (
     <WidgetWrapper>
-      <DonationTimer settings={widgetSettings} store={store} />
+      <DonationTimer settings={widgetSettings} history={data ?? emptyHistory} />
     </WidgetWrapper>
   );
 }

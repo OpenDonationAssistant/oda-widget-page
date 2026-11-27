@@ -7,7 +7,7 @@
  * with a cache-first strategy.
  */
 
-import { onWorkerMessage } from "./worker";
+import { onWorkerControlMessage } from "./worker";
 import {
   EmoteResponseExport,
   exportEmoteResponses,
@@ -72,9 +72,8 @@ export async function cacheEmotes(urls: string[]): Promise<void> {
  */
 export function forwardEmotesToCache(): void {
   if (!isEmoteCacheWorkerSupported()) return;
-  onWorkerMessage((data) => {
-    const message = data as { type?: string; urls?: unknown } | undefined;
-    if (!message || message.type !== "EMOTES_LOADED") return;
+  onWorkerControlMessage((message) => {
+    if (message.type !== "EMOTES_LOADED") return;
     console.log({ message }, "Forwarding emotes to cache worker");
     if (!Array.isArray(message.urls)) return;
     const urls = message.urls.filter(

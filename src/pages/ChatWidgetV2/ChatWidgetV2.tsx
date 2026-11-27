@@ -7,7 +7,7 @@ import {
   ChatWidgetV2FontConfig,
 } from "./ChatWidgetV2Renderer";
 import { eventToMessage, Message } from "../ChatWidget/ChatWidgetStore";
-import { onEvent } from "../../utils";
+import { onEvent } from "../../worker";
 import { FontContext } from "../../stores/FontStore";
 import {
   ColorProperty,

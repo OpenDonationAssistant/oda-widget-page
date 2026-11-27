@@ -4,34 +4,34 @@ import { WidgetData } from "../../types/WidgetData";
 import { Widget } from "../../types/Widget";
 import { HorizontalEventsWidget } from "./HorizontalEventsWidget";
 import { HorizontalEventsWidgetSettings } from "./HorizontalEventsWidgetSettings";
-import { DefaultHistoryStore, HistoryStore } from "../../stores/history";
+import { AllHistory, useHistoryStore } from "../../stores/history";
 import { useState } from "react";
-import { useAuth } from "../../contexts/AuthContext";
+import { useRequest } from "ahooks";
 
 export default function HorizontalEventsPage() {
-  const { recipientId, widgetId, settings, conf } =
-    useLoaderData() as WidgetData;
-  const { accessToken } = useAuth();
+  const { settings } = useLoaderData() as WidgetData;
 
   const [widgetSettings] = useState<HorizontalEventsWidgetSettings>(
-    () =>
-      Widget.configFromJson(settings) as HorizontalEventsWidgetSettings,
+    () => Widget.configFromJson(settings) as HorizontalEventsWidgetSettings,
   );
 
-  const [store] = useState<HistoryStore>(
-    () =>
-      new DefaultHistoryStore(
-        accessToken ?? "",
-        recipientId,
-        widgetId,
-        conf,
-        widgetSettings.historyFilters.value,
-      ),
-  );
+  const { store } = useHistoryStore();
+
+  const { data } = useRequest(() => {
+    const filters = widgetSettings.historyFilters.value;
+    const period =
+      (filters.period ? filters.period : filters.customPeriod) ?? "week";
+    return store.get({ period: period });
+  });
+
+  const [emptyHistory] = useState(() => new AllHistory([]));
 
   return (
     <WidgetWrapper>
-      <HorizontalEventsWidget settings={widgetSettings} store={store} />
+      <HorizontalEventsWidget
+        settings={widgetSettings}
+        history={data ?? emptyHistory}
+      />
     </WidgetWrapper>
   );
 }
