@@ -38,7 +38,10 @@ export default function DonatersTopListPage() {
           .get({ period: widgetSettings.period })
           .then(
             (history) =>
-              new FilteredHistory(widgetId, history, DONATION_ONLY_FLAGS),
+              new FilteredHistory(widgetId, history, {
+                ...DONATION_ONLY_FLAGS,
+                period: widgetSettings.period,
+              }),
           )
       : emptyHistory;
   });

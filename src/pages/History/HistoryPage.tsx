@@ -22,6 +22,7 @@ import {
 import {
   historyPeriodStart,
   historyQueryFilters,
+  type HistoryCustomPeriod,
 } from "../../stores/history/HistoryFilters";
 import { observer } from "mobx-react-lite";
 import { HistoryItemComponent } from "./HistoryItem";
@@ -49,6 +50,11 @@ import {
 } from "../../emoteCacheWorker";
 import { useModal } from "../../components/Overlay/UseModal";
 import { useRequest } from "ahooks";
+
+const HISTORY_PAGE_PERIOD: HistoryCustomPeriod = {
+  amount: 7,
+  unit: "day",
+};
 
 const GROUPABLE_COMBINATIONS: { event: string; system: string }[] = [
   { event: "follow", system: "Boosty" },
@@ -616,7 +622,7 @@ export const HistoryPage = observer(({}) => {
 
   const { data, loading, error, refresh } = useRequest(() =>
     store
-      .get({ period: { unit: "week", amount: 1 }, amount: 50 })
+      .get({ period: HISTORY_PAGE_PERIOD, amount: 50 })
       .then((history) => new FilteredHistory("history-page", history)),
   );
 

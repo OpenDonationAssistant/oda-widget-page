@@ -3,7 +3,11 @@ import { WidgetData } from "../../types/WidgetData";
 import WidgetWrapper from "../../WidgetWrapper";
 import { HistoryComponent } from "./HistoryPage";
 import { useState } from "react";
-import { FilteredHistory, useHistoryStore } from "../../stores/history";
+import {
+  FilteredHistory,
+  useHistoryStore,
+  type HistoryCustomPeriod,
+} from "../../stores/history";
 import {
   DefaultWidgetStore,
   WidgetStore,
@@ -18,6 +22,11 @@ import { Button, Flex, Spin, Typography } from "antd";
 import { useRequest } from "ahooks";
 import { useTranslation } from "react-i18next";
 
+const HISTORY_WIDGET_PERIOD: HistoryCustomPeriod = {
+  amount: 7,
+  unit: "day",
+};
+
 export default function HistoryWidgetPage() {
   const { t } = useTranslation();
   const { widgetId, settings } = useLoaderData() as WidgetData;
@@ -29,8 +38,13 @@ export default function HistoryWidgetPage() {
 
   const { data, loading, error, refresh } = useRequest(() =>
     store
-      .get({ period: { amount: 7, unit: "day" }, amount: 25 })
-      .then((history) => new FilteredHistory(widgetId, history)),
+      .get({ period: HISTORY_WIDGET_PERIOD })
+      .then(
+        (history) =>
+          new FilteredHistory(widgetId, history, {
+            customPeriod: HISTORY_WIDGET_PERIOD,
+          }),
+      ),
   );
 
   const [widgetStore] = useState<WidgetStore>(() => new DefaultWidgetStore());

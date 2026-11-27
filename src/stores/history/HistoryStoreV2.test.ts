@@ -29,7 +29,13 @@ jest.mock("../../worker", () => ({
 }));
 
 import { Event } from "../../bus/Event";
-import { asDate, getAlertOriginId } from "./HistoryStoreV2";
+import {
+  AllHistory,
+  FilteredHistory,
+  asDate,
+  getAlertOriginId,
+  type HistoryItem,
+} from "./HistoryStoreV2";
 
 const HOUR = 1000 * 60 * 60;
 const DAY = HOUR * 24;
@@ -151,5 +157,64 @@ describe("asDate", () => {
     const now = at(2026, 11, 18, 15);
     expect(asDate({ amount: 0, unit: "week" }, now)).toEqual(ago(now, 7 * DAY));
     expect(asDate({ amount: -3, unit: "week" }, now)).toEqual(ago(now, 7 * DAY));
+  });
+});
+
+function historyItem(
+  id: string,
+  timestamp: Date,
+  system = "ODA",
+  event = "payment",
+): HistoryItem {
+  return {
+    recipientId: "recipient-1",
+    id,
+    originId: id,
+    amount: { major: 100, minor: 0, currency: "RUB" },
+    nickname: "nickname",
+    system,
+    event,
+    count: 0,
+    levelName: "",
+    goals: [],
+    rouletteResults: [],
+    message: "",
+    attachments: [],
+    actions: [],
+    timestamp,
+    date: "",
+    time: "",
+    active: false,
+    lastModified: "",
+  };
+}
+
+describe("FilteredHistory", () => {
+  const now = new Date();
+  const items = [
+    historyItem("recent", ago(now, HOUR)),
+    historyItem("old", ago(now, 2 * DAY)),
+  ];
+
+  it("keeps every item when no period is supplied", () => {
+    const history = new FilteredHistory("widget", new AllHistory(items));
+
+    expect(history.items.map((item) => item.id)).toEqual(["recent", "old"]);
+  });
+
+  it("filters items outside a custom period", () => {
+    const history = new FilteredHistory("widget", new AllHistory(items), {
+      customPeriod: { amount: 1, unit: "day" },
+    });
+
+    expect(history.items.map((item) => item.id)).toEqual(["recent"]);
+  });
+
+  it("filters items outside a calendar period", () => {
+    const history = new FilteredHistory("widget", new AllHistory(items), {
+      period: "day",
+    });
+
+    expect(history.items.map((item) => item.id)).toEqual(["recent"]);
   });
 });
