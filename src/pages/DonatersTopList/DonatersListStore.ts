@@ -1,31 +1,5 @@
-import axios from "axios";
-import { makeAutoObservable } from "mobx";
-import { subscribe } from "../../socket";
-import { log } from "../../logging";
-import { getHistory } from "@opendonationassistant/history-service";
-
-const lastDonations = async () => {
-  const data = await getHistory({
-    baseURL: process.env.REACT_APP_HISTORY_API_ENDPOINT,
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("access-token")}`,
-    },
-    query: {
-      page: 0,
-      size: 50,
-      sort: "timestamp,desc",
-      events: ["payment"],
-    },
-  });
-  return data.data?.content;
-};
-
-const listDonaters = (recipientId: string, period: string) =>
-  axios
-    .get(
-      `${process.env.REACT_APP_RECIPIENT_API_ENDPOINT}/recipients/${recipientId}/donaters?period=${period}`,
-    )
-    .then((response) => response.data);
+import { computed, makeObservable } from "mobx";
+import type { History, HistoryItem } from "../../stores/history";
 
 export interface AbstractDonatersListStore {
   list: DonaterRecord[];
@@ -36,81 +10,34 @@ export interface DonaterRecord {
   amount: number;
 }
 
-export class DonatersListStore implements AbstractDonatersListStore {
-  private _recipientId: string;
-  private _sortedMap: Map<string, any> = new Map();
-  private _list: DonaterRecord[] = [];
-
-  constructor(
-    widgetId: string,
-    recipientId: string,
-    period: "month" | "day",
-    type: "Top" | "Last",
-    topic: string,
-  ) {
-    this._recipientId = recipientId;
-    this.listen(widgetId, topic, period, type);
-    makeAutoObservable(this);
-  }
-
-  listen(
-    widgetId: string,
-    topic: string,
-    period: "month" | "day",
-    type: "Top" | "Last",
-  ) {
-    log.debug("create subscription");
-    subscribe(widgetId, topic, (message: any) => {
-      log.debug("receive message with updates for donaters");
-      this.updateDonaters(period, type);
-      message.ack();
-    });
-    this.updateDonaters(period, type);
-  }
-
-  updateDonaters(period: "month" | "day", type: "Top" | "Last") {
-    if (type === "Last") {
-      lastDonations().then((data) => {
-        log.debug({ updatedDonaters: data }, "updating donaters");
-        this._list =
-          data?.map((donation) => {
-            return {
-              nickname: donation.nickname ?? "",
-              amount: donation.amount?.major ?? 0,
-            };
-          }) ?? [];
-      });
-      return;
+export function aggregateDonaters(items: HistoryItem[]): DonaterRecord[] {
+  const amounts = new Map<string, number>();
+  for (const item of items) {
+    if (!item.nickname) {
+      continue;
     }
-    listDonaters(this._recipientId, period).then((data) => {
-      log.debug({ updatedDonaters: data }, "updating donaters");
-      const map = new Map();
-      Object.keys(data)
-        .filter((key) => key)
-        .forEach((key) => {
-          map.set(key, data[key]);
-        });
-      const sortedMap = new Map(
-        [...map.entries()].sort((a, b) => b[1].major - a[1].major),
-      );
-      this._list = Array.from(sortedMap.keys()).map((key) => {
-        return {
-          nickname: key,
-          amount: sortedMap.get(key)?.major ?? 0,
-        };
-      });
+    amounts.set(
+      item.nickname,
+      (amounts.get(item.nickname) ?? 0) + (item.amount?.major ?? 0),
+    );
+  }
+  return [...amounts.entries()]
+    .map(([nickname, amount]) => ({ nickname, amount }))
+    .sort((left, right) => right.amount - left.amount);
+}
+
+export class DonatersListStore implements AbstractDonatersListStore {
+  private readonly _history: History;
+
+  constructor(history: History) {
+    this._history = history;
+    makeObservable<DonatersListStore, "_history">(this, {
+      _history: false,
+      list: computed,
     });
   }
 
   public get list(): DonaterRecord[] {
-    return this._list;
-  }
-
-  public get sortedMap() {
-    return this._sortedMap;
-  }
-
-  private set sortedMap(sortedMap: Map<string, any>) {
-    this._sortedMap = sortedMap;
+    return aggregateDonaters(this._history.items);
   }
 }

@@ -109,7 +109,6 @@ function mockDimension(enabled = false, px?: number) {
 
 export interface MockSettingsOverrides {
   type?: "Top" | "Last";
-  period?: "month" | "day";
   topsize?: number;
   hideEmpty?: boolean;
   showHeader?: boolean;
@@ -139,7 +138,6 @@ export function createMockSettings(overrides?: MockSettingsOverrides) {
   return {
     // --- scalar getters ---
     type: o.type ?? "Top",
-    period: o.period ?? "month",
     topsize: o.topsize ?? 5,
     hideEmpty: o.hideEmpty ?? false,
     showHeader: o.showHeader ?? true,

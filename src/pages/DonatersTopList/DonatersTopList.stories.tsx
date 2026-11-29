@@ -71,7 +71,6 @@ export const LastDonations: Story = {
   args: {
     settings: createMockSettings({
       type: "Last",
-      period: "day",
       topsize: 3,
     }),
     topListStore: createEmptyTopListStore(),
@@ -93,18 +92,18 @@ export const LastDonations: Story = {
 
 /* ────────────────────────────────────────────────
    LastTypeUsesPreFilteredHistory — the widget no
-   longer applies the day/month date window itself.
-   Period filtering moved to the data source
-   (the page calls historyStore.get({ period })),
-   so the widget renders whatever `history.items`
-   it receives — including rows older than the
-   selected period.
+   longer applies the date window itself. Period and
+   event filtering moved to the data source (the page
+   wraps historyStore.get() into a FilteredHistory
+   built from the widget history filters), so the
+   widget renders whatever `history.items` it
+   receives — including rows older than the selected
+   period.
    ──────────────────────────────────────────────── */
 export const LastTypeUsesPreFilteredHistory: Story = {
   args: {
     settings: createMockSettings({
       type: "Last",
-      period: "day",
       topsize: 5,
     }),
     topListStore: createEmptyTopListStore(),
@@ -125,8 +124,9 @@ export const LastTypeUsesPreFilteredHistory: Story = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const canvas = within(canvasElement);
 
-    // A 60-day-old donation is still rendered with period="day": the widget
-    // trusts the pre-filtered history passed by the page and never re-filters.
+    // A 60-day-old donation is still rendered even though the page filtered the
+    // history by the configured period: the widget trusts `history.items` and
+    // never re-filters it.
     expect(canvas.getByText("old-donater - 700 RUB")).toBeInTheDocument();
     expect(canvas.getByText("new-donater - 900 RUB")).toBeInTheDocument();
 

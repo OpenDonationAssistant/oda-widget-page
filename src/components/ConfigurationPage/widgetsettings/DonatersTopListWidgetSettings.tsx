@@ -15,6 +15,7 @@ import {
   SELECTION_TYPE,
   SingleChoiceProperty,
 } from "../widgetproperties/SingleChoiceProperty";
+import { HistoryFiltersProperty } from "../widgetproperties/HistoryFiltersProperty";
 import { TextProperty } from "../widgetproperties/TextProperty";
 import { AbstractWidgetSettings } from "./AbstractWidgetSettings";
 import classes from "./AbstractWidgetSettings.module.css";
@@ -28,7 +29,7 @@ import { DonatersTopList } from "../../../pages/DonatersTopList/DonatersTopList"
 import { DemoListStore } from "../../../pages/DonatersTopList/DemoListStore";
 import { Flex } from "antd";
 import { CloseOverlayButton } from "../../Overlay/Overlay";
-import { DemoHistoryStore } from "../../../stores/history";
+import { DONATION_ONLY_FLAGS, DemoHistoryStore } from "../../../stores/history";
 import { AlignmentProperty } from "../widgetproperties/AlignmentProperty";
 import { Trans } from "react-i18next";
 
@@ -47,12 +48,8 @@ export class DonatersTopListWidgetSettings extends AbstractWidgetSettings {
           options: ["Top", "Last"],
           selectionType: SELECTION_TYPE.SEGMENTED,
         }),
-        new SingleChoiceProperty({
-          name: "period",
-          value: "month",
-          displayName: "widget-donaterslist-period",
-          options: ["month", "day"],
-          selectionType: SELECTION_TYPE.SEGMENTED,
+        new HistoryFiltersProperty({
+          value: { ...DONATION_ONLY_FLAGS, period: "month" },
         }),
         new NumberProperty({
           name: "topsize",
@@ -112,7 +109,7 @@ export class DonatersTopListWidgetSettings extends AbstractWidgetSettings {
         new AlignmentProperty({
           name: "headerAlignment",
           value: "center",
-          displayName: "widget-donaterslist-list-alignment"
+          displayName: "widget-donaterslist-list-alignment",
         }),
         new AnimatedFontProperty({
           name: "headerFont",
@@ -236,8 +233,8 @@ export class DonatersTopListWidgetSettings extends AbstractWidgetSettings {
     return this.get("type")?.value;
   }
 
-  public get period(): "month" | "day" {
-    return this.get("period")?.value;
+  public get historyFilters(): HistoryFiltersProperty {
+    return this.get("historyFilters") as HistoryFiltersProperty;
   }
 
   public get topsize(): number {

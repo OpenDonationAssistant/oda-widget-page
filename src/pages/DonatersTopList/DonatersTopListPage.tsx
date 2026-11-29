@@ -7,51 +7,40 @@ import { DonatersTopListWidgetSettings } from "../../components/ConfigurationPag
 import { DonatersListStore } from "./DonatersListStore";
 import {
   AllHistory,
-  DONATION_ONLY_FLAGS,
   FilteredHistory,
+  historyPeriodStart,
   useHistoryStore,
 } from "../../stores/history";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRequest } from "ahooks";
 
 export default function DonatersTopListPage() {
-  const { widgetId, recipientId, settings, conf } =
-    useLoaderData() as WidgetData;
+  const { widgetId, settings } = useLoaderData() as WidgetData;
 
-  const widgetSettings = Widget.configFromJson(
-    settings,
-  ) as DonatersTopListWidgetSettings;
-  const { store: historyStore } = useHistoryStore();
-
-  const store = new DonatersListStore(
-    widgetId,
-    recipientId,
-    widgetSettings.period,
-    widgetSettings.type,
-    conf.topic.donaterstoplist,
+  const [widgetSettings] = useState<DonatersTopListWidgetSettings>(
+    () => Widget.configFromJson(settings) as DonatersTopListWidgetSettings,
   );
+  const { store: historyStore } = useHistoryStore();
+  const filters = widgetSettings.historyFilters.value;
+
+  const { data } = useRequest(() => {
+    const after = historyPeriodStart(filters.period, filters.customPeriod);
+    return historyStore.get({ period: after ?? new Date(0) });
+  });
 
   const [emptyHistory] = useState(() => new AllHistory([]));
-  const { data } = useRequest(async () => {
-    return widgetSettings.type === "Last"
-      ? historyStore
-          .get({ period: widgetSettings.period })
-          .then(
-            (history) =>
-              new FilteredHistory(widgetId, history, {
-                ...DONATION_ONLY_FLAGS,
-                period: widgetSettings.period,
-              }),
-          )
-      : emptyHistory;
-  });
+  const history = useMemo(
+    () => new FilteredHistory(widgetId, data ?? emptyHistory, filters),
+    [widgetId, data, emptyHistory, filters],
+  );
+  const topListStore = useMemo(() => new DonatersListStore(history), [history]);
 
   return (
     <WidgetWrapper>
       <DonatersTopList
         settings={widgetSettings}
-        topListStore={store}
-        history={data ?? emptyHistory}
+        topListStore={topListStore}
+        history={history}
       />
     </WidgetWrapper>
   );

@@ -38,13 +38,8 @@ export default function HistoryWidgetPage() {
 
   const { data, loading, error, refresh } = useRequest(() =>
     store
-      .get({ period: HISTORY_WIDGET_PERIOD })
-      .then(
-        (history) =>
-          new FilteredHistory(widgetId, history, {
-            customPeriod: HISTORY_WIDGET_PERIOD,
-          }),
-      ),
+      .get({ period: HISTORY_WIDGET_PERIOD, amount: 25 })
+      .then((history) => new FilteredHistory(widgetId, history)),
   );
 
   const [widgetStore] = useState<WidgetStore>(() => new DefaultWidgetStore());
