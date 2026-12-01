@@ -116,6 +116,7 @@ const HistoryFiltersPropertyComponent = observer(
 
 export class HistoryFiltersProperty extends DefaultWidgetProperty<HistoryFilters> {
   private _showSystems: boolean;
+
   constructor(params?: {
     name?: string;
     displayName?: string;

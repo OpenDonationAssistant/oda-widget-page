@@ -256,7 +256,14 @@ export class DefaultHistoryStore implements HistoryStore {
     }
   }
 
-  private async refreshCachedItems(): Promise<void> {
+  private async withHistoryLock<T>(callback: () => Promise<T>): Promise<T> {
+    if (typeof navigator !== "undefined" && navigator.locks) {
+      return navigator.locks.request("history", callback) as Promise<T>;
+    }
+    return callback();
+  }
+
+  private async applyCachedItems(): Promise<void> {
     try {
       const cached = await readCachedItems(this.recipientId);
       this.history.items = cached.map((item) => ({
@@ -269,13 +276,21 @@ export class DefaultHistoryStore implements HistoryStore {
     }
   }
 
+  private async refreshCachedItems(): Promise<void> {
+    try {
+      await this.withHistoryLock(() => this.applyCachedItems());
+    } catch (error) {
+      log.error(error, "failed to refresh cached history items");
+    }
+  }
+
   private async loadOldItems(
     state: HistorySyncState,
     after?: Date,
     amount?: number,
   ) {
     if (after === undefined && amount === undefined) {
-      return [];
+      return;
     }
     let updatedState = { ...state };
     let oldItems: HistoryItem[] = [];
@@ -298,29 +313,19 @@ export class DefaultHistoryStore implements HistoryStore {
         if (page > pagesAmount) return Promise.resolve([]);
         return cursor(page);
       };
-      const loaded = await this.load(limitedCursor);
-      oldItems = [...oldItems, ...loaded];
+      await this.load(limitedCursor);
     }
     await writeSyncState(updatedState);
-    return oldItems;
   }
 
   public async get({ period, amount }: HistoryStoreConfig): Promise<History> {
     const after = period ? asDate(period) : undefined;
-    await navigator.locks.request("history", async () => {
-      return readSyncState(this.recipientId).then(async (state) => {
-        const oldItems = await this.loadOldItems(state, after, amount);
-        log.debug({ oldItems }, "Loaded old items");
-        // A HISTORY_SYNCED refresh can interleave with the paging above (the
-        // loaded items are already in IndexedDB by now), so append only items
-        // that are not in memory yet.
-        const knownIds = new Set(this.history.items.map((item) => item.id));
-        const uniqueItems = oldItems
-          .filter((item) => !knownIds.has(item.id))
-          .map((item) => ({ ...item, active: this.isActive(item) }));
-        this.history.items = [...this.history.items, ...uniqueItems];
-      });
-    });
+    await this.withHistoryLock(() =>
+      readSyncState(this.recipientId).then(async (state) => {
+        await this.loadOldItems(state, after, amount);
+        await this.applyCachedItems();
+      }),
+    );
     return this.history;
   }
 
