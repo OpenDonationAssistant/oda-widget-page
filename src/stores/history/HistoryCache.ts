@@ -127,14 +127,11 @@ export async function readCachedItems(
   if (!db) {
     return [];
   }
-  const recipientIdRange = IDBKeyRange.bound(
-    [recipientId],
-    [recipientId, []],
-  );
+  const recipientIdRange = IDBKeyRange.bound([recipientId], [recipientId, []]);
   const tx = db.transaction(HISTORY_ITEMS_STORE_NAME, "readonly");
-  const idx = tx.objectStore(HISTORY_ITEMS_STORE_NAME).index(
-    HISTORY_RECIPIENT_INDEX_NAME,
-  );
+  const idx = tx
+    .objectStore(HISTORY_ITEMS_STORE_NAME)
+    .index(HISTORY_RECIPIENT_INDEX_NAME);
   const items = await requestToPromise<HistoryItem[]>(
     idx.getAll(recipientIdRange),
   );
@@ -237,9 +234,7 @@ export function writeWorkerSyncState(state: WorkerSyncState): Promise<void> {
   );
 }
 
-export function readPageLoadState(
-  recipientId: string,
-): Promise<PageLoadState> {
+export function readPageLoadState(recipientId: string): Promise<PageLoadState> {
   return readRecord<PageLoadState>(
     HISTORY_PAGE_STORE_NAME,
     recipientId,
@@ -249,11 +244,7 @@ export function readPageLoadState(
 }
 
 export function writePageLoadState(state: PageLoadState): Promise<void> {
-  return writeRecord(
-    HISTORY_PAGE_STORE_NAME,
-    state,
-    "history page load state",
-  );
+  return writeRecord(HISTORY_PAGE_STORE_NAME, state, "history page load state");
 }
 
 /** Maps a history-service item into the shape persisted in IndexedDB. */
