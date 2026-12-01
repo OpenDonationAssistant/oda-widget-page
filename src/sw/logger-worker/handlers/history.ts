@@ -3,10 +3,10 @@
 import { getHistory } from "@opendonationassistant/history-service";
 import type { Event, EventBus } from "../../../bus/EventBus";
 import {
-  readSyncState,
+  readWorkerSyncState,
   toHistoryItem,
   writeItems,
-  writeSyncState,
+  writeWorkerSyncState,
   type HistoryItem,
   type HistorySyncedMessage,
 } from "../../../stores/history/HistoryCache";
@@ -99,9 +99,12 @@ async function syncNewItems(): Promise<void> {
     return;
   }
   try {
-    const state = await readSyncState(recipientId);
+    const state = await readWorkerSyncState(recipientId);
     if (!state.lastModified) {
-      await writeSyncState({ ...state, lastModified: new Date() });
+      await writeWorkerSyncState({
+        recipientId,
+        lastModified: new Date(),
+      });
       return;
     }
     const syncedAt = new Date();
@@ -109,7 +112,7 @@ async function syncNewItems(): Promise<void> {
       lastModifiedAfter: state.lastModified.toISOString(),
     });
     log("DEBUG", `${LOG_PREFIX} loaded ${newItems.length} new items`);
-    await writeSyncState({ ...state, lastModified: syncedAt });
+    await writeWorkerSyncState({ recipientId, lastModified: syncedAt });
     if (newItems.length > 0) {
       const message: HistorySyncedMessage = { type: "HISTORY_SYNCED" };
       broadcastMessage?.(message);

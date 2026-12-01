@@ -11,6 +11,7 @@ export const HISTORY_DB_NAME = "history-items";
 export const HISTORY_DB_VERSION = 1;
 export const HISTORY_ITEMS_STORE_NAME = "items";
 export const HISTORY_SYNC_STORE_NAME = "sync";
+export const HISTORY_PAGE_STORE_NAME = "page-load";
 export const HISTORY_RECIPIENT_INDEX_NAME = "byRecipient";
 export const DEFAULT_LAST_MODIFIED = new Date(0).toString();
 
@@ -36,10 +37,14 @@ export interface HistoryItem {
   lastModified: string;
 }
 
-export interface HistorySyncState {
+export interface WorkerSyncState {
+  recipientId: string;
+  lastModified?: Date;
+}
+
+export interface PageLoadState {
   recipientId: string;
   after?: Date;
-  lastModified?: Date;
 }
 
 export interface HistorySyncedMessage {
@@ -85,6 +90,11 @@ export function openHistoryDB(): Promise<IDBDatabase | null> {
         const db = request.result;
         if (!db.objectStoreNames.contains(HISTORY_SYNC_STORE_NAME)) {
           db.createObjectStore(HISTORY_SYNC_STORE_NAME, {
+            keyPath: "recipientId",
+          });
+        }
+        if (!db.objectStoreNames.contains(HISTORY_PAGE_STORE_NAME)) {
+          db.createObjectStore(HISTORY_PAGE_STORE_NAME, {
             keyPath: "recipientId",
           });
         }
@@ -154,52 +164,96 @@ export async function writeItems(items: HistoryItem[]): Promise<void> {
   });
 }
 
-export async function readSyncState(
+async function readRecord<T extends { recipientId: string }>(
+  storeName: string,
   recipientId: string,
-): Promise<HistorySyncState> {
-  const defaultState: HistorySyncState = { recipientId };
+  defaultState: T,
+  label: string,
+): Promise<T> {
   const db = await openHistoryDB();
   if (!db) {
     return defaultState;
   }
-  return new Promise<HistorySyncState>((resolve) => {
+  return new Promise<T>((resolve) => {
     try {
-      const tx = db.transaction(HISTORY_SYNC_STORE_NAME, "readonly");
-      const request = tx.objectStore(HISTORY_SYNC_STORE_NAME).get(recipientId);
+      const tx = db.transaction(storeName, "readonly");
+      const request = tx.objectStore(storeName).get(recipientId);
       tx.oncomplete = () =>
-        resolve((request.result as HistorySyncState) ?? defaultState);
+        resolve((request.result as T | undefined) ?? defaultState);
       tx.onerror = () => {
-        console.error("failed to read history sync state", tx.error);
+        console.error(`failed to read ${label}`, tx.error);
         resolve(defaultState);
       };
       tx.onabort = () => resolve(defaultState);
     } catch (error) {
-      console.error("failed to read history sync state", error);
+      console.error(`failed to read ${label}`, error);
       resolve(defaultState);
     }
   });
 }
 
-export async function writeSyncState(state: HistorySyncState): Promise<void> {
+async function writeRecord<T extends { recipientId: string }>(
+  storeName: string,
+  state: T,
+  label: string,
+): Promise<void> {
   const db = await openHistoryDB();
   if (!db) {
     return;
   }
   await new Promise<void>((resolve) => {
     try {
-      const tx = db.transaction(HISTORY_SYNC_STORE_NAME, "readwrite");
-      tx.objectStore(HISTORY_SYNC_STORE_NAME).put(state);
+      const tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).put(state);
       tx.oncomplete = () => resolve();
       tx.onerror = () => {
-        console.error("failed to write history sync state", tx.error);
+        console.error(`failed to write ${label}`, tx.error);
         resolve();
       };
       tx.onabort = () => resolve();
     } catch (error) {
-      console.error("failed to write history sync state", error);
+      console.error(`failed to write ${label}`, error);
       resolve();
     }
   });
+}
+
+export function readWorkerSyncState(
+  recipientId: string,
+): Promise<WorkerSyncState> {
+  return readRecord<WorkerSyncState>(
+    HISTORY_SYNC_STORE_NAME,
+    recipientId,
+    { recipientId },
+    "history worker sync state",
+  );
+}
+
+export function writeWorkerSyncState(state: WorkerSyncState): Promise<void> {
+  return writeRecord(
+    HISTORY_SYNC_STORE_NAME,
+    state,
+    "history worker sync state",
+  );
+}
+
+export function readPageLoadState(
+  recipientId: string,
+): Promise<PageLoadState> {
+  return readRecord<PageLoadState>(
+    HISTORY_PAGE_STORE_NAME,
+    recipientId,
+    { recipientId },
+    "history page load state",
+  );
+}
+
+export function writePageLoadState(state: PageLoadState): Promise<void> {
+  return writeRecord(
+    HISTORY_PAGE_STORE_NAME,
+    state,
+    "history page load state",
+  );
 }
 
 /** Maps a history-service item into the shape persisted in IndexedDB. */

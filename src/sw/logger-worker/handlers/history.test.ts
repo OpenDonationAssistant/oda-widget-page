@@ -5,8 +5,8 @@ jest.mock("@opendonationassistant/history-service", () => ({
   getHistory: jest.fn(),
 }));
 jest.mock("../../../stores/history/HistoryCache", () => ({
-  readSyncState: jest.fn(),
-  writeSyncState: jest.fn(),
+  readWorkerSyncState: jest.fn(),
+  writeWorkerSyncState: jest.fn(),
   writeItems: jest.fn(),
   toHistoryItem: jest.fn(
     (recipientId: string, item: Record<string, unknown>) => ({
@@ -19,20 +19,20 @@ jest.mock("./log", () => ({ log: jest.fn() }));
 
 import { getHistory } from "@opendonationassistant/history-service";
 import {
-  readSyncState,
+  readWorkerSyncState,
   toHistoryItem,
   writeItems,
-  writeSyncState,
+  writeWorkerSyncState,
 } from "../../../stores/history/HistoryCache";
 import { Event } from "../../../bus/Event";
 import type { EventBus } from "../../../bus/EventBus";
 import { deregister, register } from "./history";
 
 const getHistoryMock = getHistory as unknown as jest.Mock;
-const readSyncStateMock = readSyncState as unknown as jest.Mock;
+const readWorkerSyncStateMock = readWorkerSyncState as unknown as jest.Mock;
 const toHistoryItemMock = toHistoryItem as unknown as jest.Mock;
 const writeItemsMock = writeItems as unknown as jest.Mock;
-const writeSyncStateMock = writeSyncState as unknown as jest.Mock;
+const writeWorkerSyncStateMock = writeWorkerSyncState as unknown as jest.Mock;
 
 function createEventBus() {
   const listeners = new Set<(event: Event) => void>();
@@ -69,12 +69,12 @@ beforeEach(() => {
     }),
   );
   writeItemsMock.mockResolvedValue(undefined);
-  writeSyncStateMock.mockResolvedValue(undefined);
+  writeWorkerSyncStateMock.mockResolvedValue(undefined);
 });
 
 describe("history worker handler", () => {
   it("starts the cursor without fetching on the first ever sync", async () => {
-    readSyncStateMock.mockResolvedValue({ recipientId: "recipient-1" });
+    readWorkerSyncStateMock.mockResolvedValue({ recipientId: "recipient-1" });
     const { eventbus, subscribe } = createEventBus();
     const broadcast = createBroadcast();
 
@@ -83,7 +83,7 @@ describe("history worker handler", () => {
 
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(getHistoryMock).not.toHaveBeenCalled();
-    expect(writeSyncStateMock).toHaveBeenCalledWith({
+    expect(writeWorkerSyncStateMock).toHaveBeenCalledWith({
       recipientId: "recipient-1",
       lastModified: expect.any(Date),
     });
@@ -91,7 +91,7 @@ describe("history worker handler", () => {
   });
 
   it("loads items changed since the cursor and notifies pages", async () => {
-    readSyncStateMock.mockResolvedValue({
+    readWorkerSyncStateMock.mockResolvedValue({
       recipientId: "recipient-1",
       lastModified,
     });
@@ -117,7 +117,7 @@ describe("history worker handler", () => {
       expect.objectContaining({ id: "item-1", recipientId: "recipient-1" }),
       expect.objectContaining({ id: "item-2", recipientId: "recipient-1" }),
     ]);
-    expect(writeSyncStateMock).toHaveBeenCalledWith({
+    expect(writeWorkerSyncStateMock).toHaveBeenCalledWith({
       recipientId: "recipient-1",
       lastModified: expect.any(Date),
     });
@@ -126,7 +126,7 @@ describe("history worker handler", () => {
   });
 
   it("syncs on events and collapses a burst into one follow-up sync", async () => {
-    readSyncStateMock.mockResolvedValue({
+    readWorkerSyncStateMock.mockResolvedValue({
       recipientId: "recipient-1",
       lastModified,
     });
@@ -147,7 +147,7 @@ describe("history worker handler", () => {
   });
 
   it("ignores events that cannot change history items", async () => {
-    readSyncStateMock.mockResolvedValue({
+    readWorkerSyncStateMock.mockResolvedValue({
       recipientId: "recipient-1",
       lastModified,
     });
@@ -170,7 +170,7 @@ describe("history worker handler", () => {
   });
 
   it("syncs for platform events and history-shaped payloads", async () => {
-    readSyncStateMock.mockResolvedValue({
+    readWorkerSyncStateMock.mockResolvedValue({
       recipientId: "recipient-1",
       lastModified,
     });
@@ -206,7 +206,7 @@ describe("history worker handler", () => {
   });
 
   it("stops listening after deregister", async () => {
-    readSyncStateMock.mockResolvedValue({
+    readWorkerSyncStateMock.mockResolvedValue({
       recipientId: "recipient-1",
       lastModified,
     });

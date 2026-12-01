@@ -19,12 +19,12 @@ import {
 } from "./HistoryFilters";
 import {
   readCachedItems,
-  readSyncState,
+  readPageLoadState,
   toHistoryItem,
   writeItems,
-  writeSyncState,
+  writePageLoadState,
   type HistoryItem,
-  type HistorySyncState,
+  type PageLoadState,
 } from "./HistoryCache";
 import { Event } from "../../bus/Event";
 import { createContext, useContext } from "react";
@@ -35,7 +35,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useLoaderData } from "react-router";
 import { WidgetData } from "../../types/WidgetData";
 
-export type { HistoryItem, HistorySyncState } from "./HistoryCache";
+export type { HistoryItem, PageLoadState } from "./HistoryCache";
 
 export interface History {
   items: HistoryItem[];
@@ -285,7 +285,7 @@ export class DefaultHistoryStore implements HistoryStore {
   }
 
   private async loadOldItems(
-    state: HistorySyncState,
+    state: PageLoadState,
     after?: Date,
     amount?: number,
   ) {
@@ -315,13 +315,13 @@ export class DefaultHistoryStore implements HistoryStore {
       };
       await this.load(limitedCursor);
     }
-    await writeSyncState(updatedState);
+    await writePageLoadState(updatedState);
   }
 
   public async get({ period, amount }: HistoryStoreConfig): Promise<History> {
     const after = period ? asDate(period) : undefined;
     await this.withHistoryLock(() =>
-      readSyncState(this.recipientId).then(async (state) => {
+      readPageLoadState(this.recipientId).then(async (state) => {
         await this.loadOldItems(state, after, amount);
         await this.applyCachedItems();
       }),
