@@ -4,7 +4,11 @@ import { WidgetData } from "../../types/WidgetData";
 import { Widget } from "../../types/Widget";
 import { HorizontalEventsWidget } from "./HorizontalEventsWidget";
 import { HorizontalEventsWidgetSettings } from "./HorizontalEventsWidgetSettings";
-import { AllHistory, useHistoryStore } from "../../stores/history";
+import {
+  AllHistory,
+  historyPeriodStart,
+  useHistoryStore,
+} from "../../stores/history";
 import { useState } from "react";
 import { useRequest } from "ahooks";
 
@@ -19,9 +23,11 @@ export default function HorizontalEventsPage() {
 
   const { data } = useRequest(() => {
     const filters = widgetSettings.historyFilters.value;
-    const period =
-      (filters.period ? filters.period : filters.customPeriod) ?? "week";
-    return store.get({ period: period });
+    // Use the same sliding window as `matchesHistoryFilters` in the widget:
+    // a calendar start (`asDate`) used to fetch fewer rows than the display
+    // filter expected, dropping events at the beginning of day/week/month.
+    const after = historyPeriodStart(filters.period, filters.customPeriod);
+    return store.get({ period: after ?? new Date(0) });
   });
 
   const [emptyHistory] = useState(() => new AllHistory([]));

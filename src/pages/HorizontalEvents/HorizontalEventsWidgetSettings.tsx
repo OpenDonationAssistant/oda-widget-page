@@ -23,7 +23,7 @@ export class HorizontalEventsWidgetSettings extends AbstractWidgetSettings {
     this.addSection({
       key: "filters",
       title: "horizontal-events-section-filters",
-      properties: [new HistoryFiltersProperty()],
+      properties: [new HistoryFiltersProperty({ showSystems: true })],
     });
 
     this.addSection({

@@ -86,44 +86,48 @@ const HistoryFiltersPropertyComponent = observer(
             )}
           </Flex>
         </LabeledContainer>
-        {HISTORY_FILTER_GROUPS.map((group) => {
-          const definitions = HISTORY_FILTER_DEFINITIONS.filter(
-            (definition) => definition.group === group.key,
-          );
-          if (definitions.length === 0) {
-            return null;
-          }
-          return (
-            <LabeledContainer key={group.key} displayName={group.title}>
-              <Flex vertical gap={4} className="full-width">
-                {definitions.map((definition) => (
-                  <LabeledSwitchComponent
-                    key={definition.key}
-                    label={definition.label}
-                    value={filters[definition.key]}
-                    onChange={(value) => updateFlag(definition.key, value)}
-                  />
-                ))}
-              </Flex>
-            </LabeledContainer>
-          );
-        })}
+        {property.showSystems &&
+          HISTORY_FILTER_GROUPS.map((group) => {
+            const definitions = HISTORY_FILTER_DEFINITIONS.filter(
+              (definition) => definition.group === group.key,
+            );
+            if (definitions.length === 0) {
+              return null;
+            }
+            return (
+              <LabeledContainer key={group.key} displayName={group.title}>
+                <Flex vertical gap={4} className="full-width">
+                  {definitions.map((definition) => (
+                    <LabeledSwitchComponent
+                      key={definition.key}
+                      label={definition.label}
+                      value={filters[definition.key]}
+                      onChange={(value) => updateFlag(definition.key, value)}
+                    />
+                  ))}
+                </Flex>
+              </LabeledContainer>
+            );
+          })}
       </Flex>
     );
   },
 );
 
 export class HistoryFiltersProperty extends DefaultWidgetProperty<HistoryFilters> {
+  private _showSystems: boolean;
   constructor(params?: {
     name?: string;
     displayName?: string;
     value?: Partial<HistoryFilters>;
+    showSystems?: boolean;
   }) {
     super({
       name: params?.name ?? "historyFilters",
       displayName: params?.displayName ?? "history-events-to-display",
       value: { ...defaultHistoryFilters(), ...params?.value },
     });
+    this._showSystems = params?.showSystems ?? false;
   }
 
   public copy(): HistoryFiltersProperty {
@@ -131,7 +135,12 @@ export class HistoryFiltersProperty extends DefaultWidgetProperty<HistoryFilters
       name: this.name,
       displayName: this.displayName,
       value: toJS(this.value),
+      showSystems: this._showSystems,
     });
+  }
+
+  public get showSystems() {
+    return this._showSystems;
   }
 
   markup(): ReactNode {

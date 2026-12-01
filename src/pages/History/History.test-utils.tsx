@@ -5,8 +5,15 @@ import axios from "axios";
 import {
   AllHistory,
   FilteredHistory,
+  HistoryStoreContext,
 } from "../../stores/history/HistoryStoreV2";
-import type { HistoryItem } from "../../stores/history/HistoryStoreV2";
+import type {
+  HistoryItem,
+  HistoryStore,
+} from "../../stores/history/HistoryStoreV2";
+import { DemoHistoryStore } from "../../stores/history/DemoHistoryStore";
+import { ObjectWrapper } from "../../utils";
+import { AuthProvider } from "../../contexts/AuthContext";
 import { defaultHistoryFilters } from "../../stores/history/HistoryFilters";
 import type { HistoryFiltersFlags } from "../../stores/history/HistoryFilters";
 import type { WidgetData } from "../../types/WidgetData";
@@ -136,8 +143,20 @@ const StoryRouter: FC<{ story: () => ReactNode }> = ({ story }) => {
       },
     ]),
   );
+  // `HistoryItem` calls `useHistoryStore`, which needs the auth context and a
+  // history store. Stories render outside the app root, so provide both; a
+  // real `DefaultHistoryStore` would touch IndexedDB and the SharedWorker.
+  const [historyStore] = useState(
+    () => new ObjectWrapper<HistoryStore>(new DemoHistoryStore()),
+  );
 
-  return <RouterProvider router={router} />;
+  return (
+    <AuthProvider>
+      <HistoryStoreContext.Provider value={historyStore}>
+        <RouterProvider router={router} />
+      </HistoryStoreContext.Provider>
+    </AuthProvider>
+  );
 };
 
 export function withRouter(Story: () => ReactNode) {
