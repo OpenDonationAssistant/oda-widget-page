@@ -1,7 +1,6 @@
 import videojs from "video.js";
 import "videojs-youtube";
 import { log } from "../../logging";
-import { Song } from "../MediaWidget/types";
 import { AbstractPlayerStore } from "./Player";
 
 export class DemoPlayerStore implements AbstractPlayerStore {
@@ -19,7 +18,7 @@ export class DemoPlayerStore implements AbstractPlayerStore {
         src: "https://youtu.be/T2QZpy07j4s",
         type: "video/youtube",
       },
-    ] as Song[],
+    ],
   };
 
   constructor() {

@@ -1,4 +1,3 @@
-import ODALogo from "../ODALogo/ODALogo";
 import { Dropdown } from "antd";
 import { useLoaderData } from "react-router";
 import { WidgetData } from "../../types/WidgetData";
@@ -8,6 +7,7 @@ import TelegramIcon from "../../icons/TelegramIcon";
 import NewsIcon from "../../icons/NewsIcon";
 import LanguageIcon from "../../icons/LanguageIcon";
 import PersonIcon from "../../icons/PersonIcon";
+import SubActionButton from "../Button/SubActionButton";
 
 function logout() {
   localStorage.removeItem("login");
@@ -27,8 +27,21 @@ export default function Header() {
 
   return (
     <div className={`${classes.headercontainer}`}>
-      <ODALogo />
       <div className={`${classes.buttons}`}>
+        <div className={classes.support}>
+          <SubActionButton
+            onClick={() =>
+              window.open("https://yoomoney.ru/to/4100118300145014")
+            }
+          >
+            {t("footer-support")}
+          </SubActionButton>
+          <SubActionButton
+            onClick={() => window.open("https://t.me/+mM61pLIJkZM2Y2E6")}
+          >
+            {t("footer-feedback")}
+          </SubActionButton>
+        </div>
         <a onClick={(e) => window.open("https://t.me/+mM61pLIJkZM2Y2E6")}>
           <TelegramIcon/>
         </a>

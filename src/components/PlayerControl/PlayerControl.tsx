@@ -7,23 +7,15 @@ import { v4 as uuidv4 } from "uuid";
 import { PLAYLIST_TYPE } from "../../logic/playlist/Playlist";
 import { WidgetData } from "../../types/WidgetData";
 import { useTranslation } from "react-i18next";
-
-const youtube_url_regexp =
-  /^((?:https?:)?\/\/)?((?:www|m)\.)?((?:youtube(-nocookie)?\.com|youtu.be))(\/(?:[\w\-]+\?v=|embed\/|v\/)?)([\w\-]+)(\S+)?$/g;
+import { Provider, ProviderKind } from "../MediaWidget/provider";
 
 export default function PlayerControl({}: {}) {
   const { t } = useTranslation();
   const [url, setUrl] = useState("");
-  const [result, setResult] = useState<string | null>(null);
   const [volume, setVolume] = useState<string>("0.5");
   const { recipientId, conf } = useLoaderData() as WidgetData;
 
-  function reload() {
-    publish(conf.topic.mediaWidgetCommands, { command: "reload" });
-  }
-
   function add() {
-    console.log({url:url},"adding url");
     if (url.includes("playlist")) {
       const index = url.lastIndexOf("list=");
       const id = url.substring(index + 5);
@@ -34,7 +26,6 @@ export default function PlayerControl({}: {}) {
         .then((data) => data.data)
         .then((videos) => {
           videos.map((video) => {
-            console.log(video);
             let id = uuidv4();
             publish(conf.topic.media, {
               id: id,
@@ -48,19 +39,29 @@ export default function PlayerControl({}: {}) {
         });
     } else {
       let id = uuidv4();
-      if (url.includes("vkvideo")){
-        const originId = url.replace("https://vkvideo.ru/video","");
+      const provider = Provider.fromUrl(url);
+      if (provider.is(ProviderKind.VK)) {
         publish(conf.topic.media, {
           id: id,
           url: url,
-          originId: originId,
+          originId: provider.videoId(),
           recipientId: recipientId,
           title: "Unknown",
-          provider: "vk",
+          provider: provider.name(),
+          playlist: PLAYLIST_TYPE.toString(PLAYLIST_TYPE.PERSONAL),
+        });
+      } else if (provider.is(ProviderKind.RUTUBE) && provider.videoId()) {
+        publish(conf.topic.media, {
+          id: id,
+          url: url,
+          originId: provider.videoId(),
+          recipientId: recipientId,
+          title: "Unknown",
+          provider: provider.name(),
           playlist: PLAYLIST_TYPE.toString(PLAYLIST_TYPE.PERSONAL),
         });
       } else {
-        const videoId = youtube_url_regexp.exec(url)?.at(6);
+        const videoId = provider.videoId();
         if (videoId) {
           axios
             .get(
@@ -72,28 +73,16 @@ export default function PlayerControl({}: {}) {
                 publish(conf.topic.media, {
                   id: id,
                   url: url,
+                  originId: videoId,
                   recipientId: recipientId,
                   title: item.snippet.title,
-                  provider: "youtube",
+                  provider: provider.name(),
                   playlist: PLAYLIST_TYPE.toString(PLAYLIST_TYPE.PERSONAL),
                 }),
               );
             });
         }
       }
-    }
-  }
-
-  function check() {
-    try {
-      axios
-        .post(`${process.env.REACT_APP_API_ENDPOINT}/media?url=${url}`)
-        .then(() => {
-          setResult("OK");
-        })
-        .catch(() => setResult("FAIL"));
-    } catch (e) {
-      setResult("FAIL");
     }
   }
 
@@ -120,11 +109,6 @@ export default function PlayerControl({}: {}) {
         }}
       />
       <div>
-        {result && (
-          <span style={{ color: "white", marginRight: "10px" }}>
-            {t(result === "OK" ? "common-success" : "common-failed")}
-          </span>
-        )}
         <input
           value={url}
           onChange={(e) => {

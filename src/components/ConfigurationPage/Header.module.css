@@ -3,12 +3,10 @@
   align-items: center;
   justify-content: space-between;
   text-shadow: 0 0 1px #674afd;
-  height: 66px;
+  height: 60px;
   border-bottom: 1px solid var(--oda-color-100);
-  margin-right: -18px;
-  margin-left: -18px;
   padding-left: 18px;
-  padding-right: 18p
+  padding-right: 18px;
 }
 
 .account {
@@ -21,13 +19,21 @@
   margin-right: 9px!important;
   margin-left: 3px;
   &:hover {
-    background-color: var(--oda-color-200);
+    background-color: var(--oda-color-150);
   }
 }
 
 .buttons {
   display: flex;
   align-items: center;
+  margin-left: auto;
+
+  & .support {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-right: 18px;
+  }
 
   & a {
     display: flex;

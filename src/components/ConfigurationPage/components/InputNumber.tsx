@@ -10,7 +10,8 @@ export default function InputNumber({
   increment,
   className,
   min,
-  precision
+  precision,
+  ariaLabel
 }: {
   value: number;
   onChange: (value: number) => void;
@@ -19,6 +20,7 @@ export default function InputNumber({
   className?: string;
   min?: number;
   precision?: number;
+  ariaLabel?: string;
 }) {
   return (
     <>
@@ -38,6 +40,7 @@ export default function InputNumber({
           precision={precision}
           value={value}
           addonAfter={addon}
+          aria-label={ariaLabel}
           className={`${classes.value} ${
             addon ? classes.valuewithaddon : classes.valuewithoutaddon
           }`}

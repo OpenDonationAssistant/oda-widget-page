@@ -1,13 +1,44 @@
 .toolbar {
-  width: 320px!important;
+  width: 270px!important;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 18px;
+  background-color: var(--oda-color-50);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.logo {
+  margin-bottom: 51px;
+  & img {
+    display: block;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+  }
+}
+
+.compactLogo {
+  display: flex;
+  justify-content: center;
 }
 
 .button {
   border-radius: 12px;
-  background-color: var(--oda-panel-backgroun-color);
+  background-color: transparent;
   border: none;
   height: 48px;
-  min-width: 318px;
+  width: 234px;
   text-align: left;
   margin-bottom: 3px;
   font-size: 18px;
@@ -21,10 +52,76 @@
   }
 
   &[class*="inactive"]:hover {
-    color: #707080;
+    color: var(--oda-color-800);
+    background-color: var(--oda-color-100);
   }
 
   &[class*="selected"] {
     color: var(--oda-color-800);
+    background-color: var(--oda-color-150);
+    font-weight: 600;
+  }
+}
+
+.collapseButton {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: 48px;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--oda-color-500);
+  font-size: 18px;
+  text-align: left;
+  padding-left: 12px;
+  cursor: pointer;
+  &:hover {
+    color: var(--oda-color-800);
+    background-color: var(--oda-color-100);
+  }
+}
+
+.collapseIcon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.collapseButtonLabel {
+  margin-left: 10px;
+}
+
+.buttonLabel {
+  margin-left: 10px;
+  white-space: nowrap;
+}
+
+.popupButton {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  min-width: 234px;
+  margin-bottom: 0;
+  padding-left: 12px;
+  padding-right: 16px;
+  color: var(--oda-color-800);
+  background-color: var(--oda-color-150);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.toolbar.compact {
+  width: 84px!important;
+  padding: 18px;
+  & .button {
+    width: 48px;
+    padding: 0 0 0 12px;
+    justify-content: flex-start;
+  }
+  & .collapseButton {
+    width: 48px;
+    padding: 0 0 0 12px;
+    justify-content: flex-start;
   }
 }

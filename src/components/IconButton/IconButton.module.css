@@ -12,6 +12,13 @@
   &:hover {
     transform: translateY(-2px);
   }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  &:disabled:hover {
+    transform: none;
+  }
 }
 
 .notbordered{

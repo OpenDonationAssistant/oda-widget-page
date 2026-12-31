@@ -1,0 +1,69 @@
+.fieldname {
+  color: var(--oda-color-500);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+a.url {
+  font-size: 36px;
+  color: var(--oda-color-1000)!important;
+  text-decoration: none;
+  margin-bottom: 12px;
+}
+
+.pagetext {
+  border: 1px solid var(--oda-color-250);
+  border-radius: 9px;
+  background: none;
+  padding: 12px;
+  color: var(--oda-color-1000);
+}
+
+.backgroundimage {
+  width: 100%;
+  height: 210px;
+  padding: 12px;
+  border: 1px solid var(--oda-color-250);
+  border-radius: 6px;
+  &:hover {
+    cursor: pointer;
+    border: 1px solid var(--oda-primary-color);
+  }
+}
+
+.logoimage {
+	height: 210px;
+  padding: 12px;
+  border: 1px solid var(--oda-color-250);
+  border-radius: 6px;
+  &:hover {
+    cursor: pointer;
+    border: 1px solid var(--oda-primary-color);
+  }
+}
+
+.backgroundimage:hover {
+	cursor:pointer;
+}
+
+.buttons {
+  margin-top: 36px;
+}
+
+.deletesocialbutton {
+  height: 56px;
+  align-self: flex-end;
+}
+
+.sociallink {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.minamount {
+  max-width: 300px;
+}
+
+.panel {
+  max-width: 900px;
+}

@@ -1,4 +1,4 @@
-import { Song } from "../MediaWidget/types";
+import { Song, SongFactory } from "../MediaWidget/song";
 import { publish, subscribe } from "../../socket";
 import { log } from "../../logging";
 import {
@@ -101,7 +101,7 @@ export class PlayerStore implements AbstractPlayerStore {
       log.debug({ json: json }, "Received command");
       if (json.command === "play") {
         log.debug({ song: json.song }, `playing song`);
-        this.play(json.song);
+        this.play(json.song ? SongFactory.fromJSON(json.song) : undefined);
         message.ack();
       }
       if (json.command === "stop") {

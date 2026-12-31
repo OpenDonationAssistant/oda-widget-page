@@ -9,7 +9,7 @@ import {
 } from "@opendonationassistant/oda-media-service-client";
 import LabeledContainer from "../LabeledContainer/LabeledContainer";
 import { uuidv7 } from "uuidv7";
-import { Provider } from "./types";
+import { SongFactory } from "./song";
 import { useTranslation } from "react-i18next";
 
 interface SavedPlaylist {
@@ -59,7 +59,7 @@ export default function PlaylistActionPanel({
 
   const savePlaylist: () => Promise<void> = async () => {
     const items = controller.current.songs().map((song) => {
-      return { title: song.title, src: song.src };
+      return { title: song.data.title, src: song.data.url };
     });
     const playlistId = savedPlaylists.find(
       (playlist) => playlist.name === playlistName,
@@ -99,19 +99,13 @@ export default function PlaylistActionPanel({
         controller.current.clear();
         setPlaylistName(res.data.title ?? t("media-untitled-playlist"));
         controller.current.addSongs(
-          res.data.items?.map((item) => {
-            return {
-              src: item.src,
+          res.data.items?.map((item) =>
+            SongFactory.create({
+              url: item.src,
               title: item.title,
-              id: uuidv7(),
-              originId: null,
               owner: "",
-              type: "video/youtube",
-              provider: item.src.includes("vkvideo")
-                ? Provider.VK
-                : Provider.YOUTUBE,
-            };
-          }) ?? [],
+            }),
+          ) ?? [],
         );
       });
     setShowSavedPlaylists(false);

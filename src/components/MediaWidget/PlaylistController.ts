@@ -1,7 +1,6 @@
 import axios from "axios";
-import { v4 as uuidv4 } from "uuid";
 import { log } from "../../logging";
-import { Provider, Song } from "./types";
+import { Song, SongFactory } from "./song";
 import { IPlaylistRenderer } from "./IPlaylist";
 import { PLAYLIST_TYPE, Playlist } from "../../logic/playlist/Playlist";
 import { subscribe } from "../../socket";
@@ -53,45 +52,31 @@ export class PlaylistController {
     axios
       .get(`${process.env.REACT_APP_MEDIA_API_ENDPOINT}/media/video`)
       .then((response) => {
-        let songs = response.data;
-        songs = songs.map(
+        const songs: Song[] = response.data.map(
           (element: {
             url: string;
             id: string;
             title: string;
             owner: string;
             originId: string;
-          }) => {
-            return {
-              src: element.url,
-              type: "video/youtube",
-              id: element.id,
-              originId: element.originId,
-              owner: element.owner,
-              title: element.title,
-              provider: Provider.YOUTUBE,
-            };
-          },
+            provider: string;
+          }) => SongFactory.create(element),
         );
-        return songs;
-      })
-      .then((playlist: Song[]) => {
-        playlist.forEach((song) => this.current.addSong(song));
+        songs.forEach((song) => this.current.addSong(song));
       });
 
     subscribe(widgetId, conf.topic.media, (message) => {
       let json = JSON.parse(message.body);
       log.debug({ media: json }, "Received new media");
 
-      let song = {
-        src: json.url,
-        type: "video/youtube",
-        id: json.id ?? uuidv4(),
+      const song = SongFactory.create({
+        url: json.url,
+        id: json.id,
         originId: json.originId,
         owner: json.owner,
         title: json.title,
-        provider: json.provider === "vk" ? Provider.VK : Provider.YOUTUBE,
-      };
+        provider: json.provider,
+      });
 
       const playlist =
         PLAYLIST_TYPE.parse(json.playlist) ?? PLAYLIST_TYPE.REQUESTED;
@@ -103,8 +88,9 @@ export class PlaylistController {
       conf.topic.remoteplayerfeedback,
       (message) => {
         const feedback = JSON.parse(message.body);
-        if (feedback.state === "finished") {
-          this.current.markListened(feedback.song.id);
+        if (feedback.state === "finished" && feedback.song) {
+          const finishedSong = SongFactory.fromJSON(feedback.song);
+          this.current.markListened(finishedSong.data.id);
         }
         message.ack();
       },
@@ -146,8 +132,8 @@ export class PlaylistController {
   finishSong() {
     const song = this.current.song();
     log.debug({ song: song }, `finishing song`);
-    if (song?.id) {
-      this.current.markListened(song?.id);
+    if (song?.data.id) {
+      this.current.markListened(song.data.id);
     }
   }
 

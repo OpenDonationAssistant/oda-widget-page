@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import videojs from "video.js";
 import "videojs-youtube";
-import { Provider, Song } from "./types";
+import { ProviderKind } from "./provider";
+import { Song } from "./song";
 import { VideoJsPlayerOptions } from "video.js";
 import { log } from "../../logging";
 import { useLoaderData } from "react-router";
@@ -15,6 +16,7 @@ import { WidgetData } from "../../types/WidgetData";
 import "https://widgets.oda.digital/vkplayer.js";
 import { Flex } from "antd";
 import VideoPopupToggler, { VIDEO_IMPL } from "./VideoPopupToggler";
+import { RutubePlayer } from "./RutubePlayer";
 
 let options: VideoJsPlayerOptions = {
   autoplay: true,
@@ -70,6 +72,7 @@ export default function VideoJSComponent({
   const { conf, widgetId } = useLoaderData() as WidgetData;
   const videoRef = useRef<HTMLDivElement>(null);
   const vkRef = useRef<HTMLDivElement>(null);
+  const rutubeRef = useRef<HTMLDivElement>(null);
   const [hideVideo, setHideVideo] = useState(true);
   const [paused, setPaused] = useState<boolean>(false);
   const playerState = useRef<PLAYER_STATE>(PLAYER_STATE.INITIALIZING);
@@ -152,13 +155,7 @@ export default function VideoJSComponent({
   const vkplayer = (song: Song) => {
     log.debug({ song: song }, "creating vk  player for song");
     const videoElement = document.createElement("iframe");
-    videoElement.setAttribute(
-      "src",
-      `https://vk.com/video_ext.php?oid=${song.originId?.replace(
-        "_",
-        "&id=",
-      )}&hd=2&autoplay=1&js_api=1`,
-    );
+    videoElement.setAttribute("src", song.provider.embedUrl());
     videoElement.setAttribute(
       "allow",
       "autoplay;  encrypted-media; picture-in-picture",
@@ -229,6 +226,55 @@ export default function VideoJSComponent({
     };
   };
 
+  const rutubePlayer = (song: Song) => {
+    log.debug({ song: song }, "creating rutube player for song");
+    const videoId = song.provider.videoId();
+    if (!rutubeRef.current || !videoId) {
+      return;
+    }
+    const rutube = new RutubePlayer(videoId, rutubeRef.current);
+    rutube.on("playing", () => {
+      log.debug("start playing");
+      playerState.current = PLAYER_STATE.PLAYING;
+      setPaused(false);
+      sendAlert(song);
+    });
+    rutube.on("paused", () => {
+      log.debug("pause player");
+      if (playerState.current !== PLAYER_STATE.SHOULD_BE_STOPED) {
+        playerState.current = PLAYER_STATE.PAUSED;
+      }
+      setPaused(true);
+      sendAlert();
+    });
+    rutube.on("ended", () => {
+      log.debug("song ended");
+      playlistController.finishSong();
+      playerState.current = PLAYER_STATE.INITIALIZING;
+      setPaused(true);
+      sendAlert();
+    });
+    rutube.on("error", (message) => {
+      log.error({ message: message }, "rutube player error");
+      playerState.current = PLAYER_STATE.INITIALIZING;
+      setPaused(true);
+      playlistController.finishSong();
+      sendAlert();
+    });
+    const playerAdapter = {
+      play: () => rutube.play(),
+      pause: () => rutube.pause(),
+      paused: () => rutube.paused(),
+      volume: (value: number) => rutube.volume(value),
+      currentTime: (time?: number) => rutube.currentTime(time),
+      duration: () => rutube.duration(),
+    };
+    setPlayer(playerAdapter);
+    return () => {
+      rutube.dispose();
+    };
+  };
+
   useEffect(() => {
     document.addEventListener("toggleVideo", listenToggleVideoEvent);
     return () =>
@@ -296,8 +342,8 @@ export default function VideoJSComponent({
 
   function sendAlert(song?: Song) {
     publish(conf.topic.player, {
-      title: song?.title ?? "",
-      owner: song?.owner ?? "",
+      title: song?.data.title ?? "",
+      owner: song?.data.owner ?? "",
     });
   }
 
@@ -307,7 +353,11 @@ export default function VideoJSComponent({
     }
     log.debug(`playing song ${JSON.stringify(song)}`);
 
-    if (song.provider === Provider.VK) {
+    if (song.provider.is(ProviderKind.RUTUBE)) {
+      return rutubePlayer(song);
+    }
+
+    if (song.provider.is(ProviderKind.VK)) {
       return vkplayer(song);
     }
 
@@ -315,7 +365,7 @@ export default function VideoJSComponent({
     videoElement.setAttribute("id", "mediaplayer");
     videoElement.classList.add("vjs-big-play-centered");
     videoRef.current?.appendChild(videoElement);
-    options.sources = song;
+    options.sources = [{ src: song.data.url, type: song.data.type }];
     options.autoplay = playerState.current !== PLAYER_STATE.SHOULD_BE_STOPED;
     log.debug({ options: options }, "creating player with  options");
 
@@ -359,7 +409,7 @@ export default function VideoJSComponent({
       }
       sendAlert();
     });
-    player.src(song);
+    player.src({ src: song.data.url, type: song.data.type });
     setPlayer(player);
     return () => {
       player.dispose();
@@ -384,6 +434,12 @@ export default function VideoJSComponent({
       {!isRemote && song && (
         <>
           <div ref={vkRef} />
+          <div
+            ref={rutubeRef}
+            style={
+              hideVideo ? { visibility: "hidden", height: "1px" } : {}
+            }
+          />
           <div
             className="video-player"
             data-vjs-player

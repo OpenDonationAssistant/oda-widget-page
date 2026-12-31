@@ -17,7 +17,6 @@ export class PaymentPageConfig {
   private _minimalAmount: number = 40;
   private _goals: Goal[] = [];
   private _recipientId: string = "";
-  private _payButtonText: string = "";
   private _customCss: string = "";
   private _tooltip: string = "";
   private _url: string = "";
@@ -45,7 +44,6 @@ export class PaymentPageConfig {
         this.arbitraryText = json.value["arbitraryText"] ?? null;
         this._displayName = json.value["nickname"] ?? "";
         this.goals = json.value["goals"] ?? [];
-        this._payButtonText = json.value["payButtonText"] ?? "";
         this.minimalAmount = json.value["minimalAmount"] ?? 40;
         this._customCss = json.value["customCss"] ?? [];
         this._tooltip = json.value["tooltip"] ?? "";
@@ -134,8 +132,13 @@ export class PaymentPageConfig {
     this.sendEventPaymentPageUpdated();
   }
 
-  save() {
-    this.updateConfig(this.config);
+  async save() {
+    // TODO do we really nead 'reload' actions?
+    const latest = await axios.get(
+      `${process.env.REACT_APP_CONFIG_API_ENDPOINT}/config/paymentpage?ownerId=${this._recipientId}`,
+    );
+    this.config.actions = latest.data.actions ?? [];
+    return this.updateConfig(this.config);
   }
 
   updateConfig(config: any) {
@@ -160,14 +163,6 @@ export class PaymentPageConfig {
   public set minimalAmount(value) {
     this._minimalAmount = value;
     this.config.value["minimalAmount"] = value;
-    this.sendEventPaymentPageUpdated();
-  }
-  public get payButtonText(): string {
-    return this._payButtonText;
-  }
-  public set payButtonText(value: string) {
-    this._payButtonText = value;
-    this.config.value["payButtonText"] = value;
     this.sendEventPaymentPageUpdated();
   }
   public get customCss(): string {

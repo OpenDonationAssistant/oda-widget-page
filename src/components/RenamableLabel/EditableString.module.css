@@ -1,5 +1,5 @@
 .variablename{
-  font-size: 28px;
+  font-size: var(--oda-list-title-font-size, 28px);
 }
 
 .smallvariablename {
@@ -16,4 +16,3 @@
   justify-content: center;
   align-items: center;
 }
-

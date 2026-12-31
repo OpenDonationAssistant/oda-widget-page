@@ -18,7 +18,10 @@ export const CollapsibleListItem = ({
 }) => {
   const [opened, setOpened] = useState<boolean>(false);
   return (
-    <Flex vertical className={`${classes.collapsible}`}>
+    <Flex
+      vertical
+      className={`${classes.collapsible} ${opened ? classes.opened : ""}`}
+    >
       <ListItem
         first={title}
         second={
@@ -75,14 +78,16 @@ export const ListItem = ({
 export const AddListItemButton = ({
   label,
   onClick,
+  disabled,
 }: {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
 }) => {
   const { t } = useTranslation();
 
   return (
-    <CollapseLikeButton onClick={onClick}>
+    <CollapseLikeButton onClick={onClick} disabled={disabled}>
       <span className="material-symbols-sharp">add</span>
       <div>{t(label)}</div>
     </CollapseLikeButton>

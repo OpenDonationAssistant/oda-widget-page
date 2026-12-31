@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+import { useContext, useRef, useEffect, useState } from "react";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { useLoaderData, useNavigate } from "react-router";
 import "./MediaWidget.css";
@@ -15,14 +15,16 @@ import MenuButton from "../Menu/MenuButton";
 import { PLAYLIST_TYPE, Playlist } from "../../logic/playlist/Playlist";
 import PlaylistComponent from "./PlaylistComponent";
 import VideoJSComponent from "./VideoJSComponent";
-import { Song } from "./types";
+import { Song } from "./song";
 import { log } from "../../logging";
 import { WidgetData } from "../../types/WidgetData";
 import { useTranslation } from "react-i18next";
+import { ErrorStoreContext } from "../../stores/ErrorStore";
 import PlaylistActionPanel from "./PlaylistActionPanel";
 
 export default function MediaWidget() {
   const { t } = useTranslation();
+  const errorStore = useContext(ErrorStoreContext);
   const { recipientId, conf, widgetId } = useLoaderData() as WidgetData;
 
   const [playlist, setPlaylist] = useState<Playlist>(
@@ -83,7 +85,7 @@ export default function MediaWidget() {
       <div className="video-container" data-vjs-player>
         <RequestsDisabledWarning />
         <div className="player-header">
-          <div className="song-title-container">{song?.title ?? ""}</div>
+          <div className="song-title-container">{song?.data.title ?? ""}</div>
         </div>
         {playlistController.current && (
           <VideoJSComponent
@@ -101,7 +103,9 @@ export default function MediaWidget() {
               text={t("media-menu-toggle-requests")}
               handler={() => {
                 paymentPageConfig.current?.toggleMediaRequests();
-                paymentPageConfig.current?.save();
+                paymentPageConfig.current?.save().catch(() =>
+                  errorStore.setError(t("payment-page-save-error")),
+                );
               }}
             />
           </Menu>

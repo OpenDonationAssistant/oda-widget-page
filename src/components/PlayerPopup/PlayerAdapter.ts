@@ -1,7 +1,9 @@
 import "https://widgets.oda.digital/vkplayer.js";
 import { log } from "../../logging";
-import { Provider, Song } from "../MediaWidget/types";
+import { ProviderKind } from "../MediaWidget/provider";
+import { Song } from "../MediaWidget/song";
 import videojs from "video.js";
+import { RutubePlayer } from "../MediaWidget/RutubePlayer";
 
 export enum PlayerAdapterEvent {
   PLAY,
@@ -30,13 +32,7 @@ const vkplayer = (
   log.debug({ song: song }, "creating vk  player for song");
   const videoElement = document.createElement("iframe");
   videoElement.id = "vkplayer";
-  videoElement.setAttribute(
-    "src",
-    `https://vk.com/video_ext.php?oid=${song.originId?.replace(
-      "_",
-      "&id=",
-    )}&hd=2&autoplay=1&js_api=1`,
-  );
+  videoElement.setAttribute("src", song.provider.embedUrl());
   videoElement.setAttribute(
     "allow",
     "autoplay; encrypted-media; picture-in-picture",
@@ -86,6 +82,41 @@ const vkplayer = (
   return playerAdapter;
 };
 
+const rutube = (
+  parent: HTMLElement,
+  song: Song,
+  muted: boolean,
+): PlayerAdapter => {
+  log.debug({ song: song }, "creating rutube player for song");
+  const player = new RutubePlayer(song.provider.videoId() ?? "", parent);
+  return {
+    play: () => player.play(),
+    pause: () => player.pause(),
+    paused: () => player.paused(),
+    show: (show: boolean) => player.show(show),
+    volume: (value: number) => player.volume(value),
+    currentTime: () => player.currentTime(),
+    duration: () => player.duration(),
+    on: (event: PlayerAdapterEvent, callback: () => void) => {
+      switch (event) {
+        case PlayerAdapterEvent.PLAY:
+          player.on("playing", callback);
+          break;
+        case PlayerAdapterEvent.PAUSED:
+          player.on("paused", callback);
+          break;
+        case PlayerAdapterEvent.ENDED:
+          player.on("ended", callback);
+          break;
+        case PlayerAdapterEvent.ERROR:
+          player.on("error", callback);
+          break;
+      }
+    },
+    dispose: () => player.dispose(),
+  };
+};
+
 const youtube = (
   parent: HTMLElement,
   song: Song,
@@ -100,7 +131,7 @@ const youtube = (
     preload: "none",
     techOrder: ["youtube"],
     youtube: { ytControls: 0, rel: 0 },
-    sources: [song],
+    sources: [{ src: song.data.url, type: song.data.type }],
   };
   const holder = document.createElement("div");
   holder.id = "holder";
@@ -145,10 +176,12 @@ export function createPlayerAdapter(
     log.debug("can't find #mediaplayer");
     return null;
   }
-  switch (song.provider) {
-    case Provider.VK:
+  switch (song.provider.kind) {
+    case ProviderKind.VK:
       return vkplayer(playerHolder, song, muted);
-    case Provider.YOUTUBE:
+    case ProviderKind.RUTUBE:
+      return rutube(playerHolder, song, muted);
+    case ProviderKind.YOUTUBE:
     default:
       return youtube(playerHolder, song, muted);
   }

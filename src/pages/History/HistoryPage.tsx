@@ -1,4 +1,4 @@
-import { Button, Flex, Spin, Switch, Typography } from "antd";
+import { Button, Flex, Switch } from "antd";
 import classes from "./HistoryPage.module.css";
 import AddHistoryItemModal from "./AddHistoryItemModal";
 import {
@@ -50,6 +50,7 @@ import {
 } from "../../emoteCacheWorker";
 import { useModal } from "../../components/Overlay/UseModal";
 import { useRequest } from "ahooks";
+import { Loading } from "../../components/Loading/Loading";
 
 const HISTORY_PAGE_PERIOD: HistoryCustomPeriod = {
   amount: 7,
@@ -130,9 +131,7 @@ const HistoryItemList = observer(
       return (
         <HistoryWidgetSettingsContenxt.Provider value={settings}>
           <Flex justify="center" style={{ padding: "24px 0" }}>
-            <Typography.Text type="secondary">
-              {t("history-empty")}
-            </Typography.Text>
+            {t("history-empty")}
           </Flex>
         </HistoryWidgetSettingsContenxt.Provider>
       );
@@ -500,12 +499,12 @@ export const HistoryComponent = observer(
             </div>
           </Panel>
         </Overlay>
-        <Flex justify="space-between" align="center" gap={12} wrap>
+        <Flex align="center" gap={24} wrap>
           {showHeader && (
             <h1 className={`${classes.header}`}>{t("menu-history")}</h1>
           )}
           {!showHeader && <ConnectedServices />}
-          <Flex gap={3} className={`${classes.headerbuttons}`}>
+          <Flex gap={6} className={`${classes.headerbuttons}`}>
             {!showHeader &&
               widgetStore.search({
                 type: "chat",
@@ -597,15 +596,14 @@ export const HistoryComponent = observer(
                 {t("button-export")}
               </SubActionButton>
             )}
-            <BorderedIconButton
+            <SubActionButton
+              icon={<span className="material-symbols-sharp">tune</span>}
               onClick={() => {
                 modalState.show = true;
               }}
             >
-              <span className={`material-symbols-sharp ${classes.iconbutton}`}>
-                tune
-              </span>
-            </BorderedIconButton>
+              Фильтры
+            </SubActionButton>
           </Flex>
         </Flex>
         {!showHeader && <ConnectionErrorsPanel />}
@@ -646,38 +644,31 @@ export const HistoryPage = observer(({}) => {
     }
   };
 
-  if (data) {
-    return (
-      <HistoryComponent
-        today={store.today}
-        history={data}
-        showHeader={true}
-        onExport={handleExport}
-      />
-    );
-  }
-  if (error) {
-    return (
-      <Flex
-        vertical
-        align="center"
-        justify="center"
-        gap={12}
-        style={{ minHeight: 240 }}
-      >
-        <Typography.Text type="danger">
+  return (
+    <Loading
+      store={{ loading: loading && !data && !error }}
+      style={{ minHeight: 240 }}
+    >
+      {data && (
+        <HistoryComponent
+          today={store.today}
+          history={data}
+          showHeader={true}
+          onExport={handleExport}
+        />
+      )}
+      {!data && error && (
+        <Flex
+          vertical
+          align="center"
+          justify="center"
+          gap={12}
+          style={{ minHeight: 240 }}
+        >
           {t("history-load-error")}
-        </Typography.Text>
-        <Button onClick={refresh}>{t("common-retry")}</Button>
-      </Flex>
-    );
-  }
-  if (loading) {
-    return (
-      <Flex justify="center" align="center" style={{ minHeight: 240 }}>
-        <Spin size="large" />
-      </Flex>
-    );
-  }
-  return null;
+          <Button onClick={refresh}>{t("common-retry")}</Button>
+        </Flex>
+      )}
+    </Loading>
+  );
 });

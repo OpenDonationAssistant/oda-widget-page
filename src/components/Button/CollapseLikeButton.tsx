@@ -5,13 +5,16 @@ import { ChangeEvent, ReactNode } from "react";
 export default function CollapseLikeButton({
   children,
   onClick,
+  disabled,
 }: {
   children: ReactNode;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <button
       className={`${classes.collapselikebutton}`}
+      disabled={disabled}
       onClick={() => onClick()}
     >
       <Flex justify="center" align="center" gap={3}>

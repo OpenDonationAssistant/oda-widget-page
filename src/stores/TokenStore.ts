@@ -30,6 +30,7 @@ export interface TokenStore {
     system: string,
     token: string,
     settings?: { [key: string]: object },
+    tokenId?: string,
   ) => void;
   deleteToken: (tokenId: string) => void;
   updateToken: (token: Token) => void;
@@ -42,6 +43,7 @@ export class DemoTokenStore implements TokenStore {
     _system: string,
     _token: string,
     _settings?: { [key: string]: object },
+    _tokenId?: string,
   ) => {};
   deleteToken = () => {};
   updateToken = () => {};
@@ -69,9 +71,10 @@ export class DefaultTokenStore implements TokenStore {
         this._tokens = tokens;
         log.debug(
           {
-            tokens: this._tokens.map((token) => {
-              return { id: token.id, settings: token.settings };
-            }),
+            tokens: this._tokens.map((token) => ({
+              id: token.id,
+              settings: token.settings,
+            })),
           },
           "loaded tokens",
         );
@@ -138,10 +141,11 @@ export class DefaultTokenStore implements TokenStore {
     system: string,
     token: string,
     settings?: { [key: string]: object },
+    tokenId?: string,
   ) {
     setTokenRequest({
       body: {
-        id: uuidv7(),
+        id: tokenId ?? uuidv7(),
         token: token,
         type: "accessToken",
         system: system,

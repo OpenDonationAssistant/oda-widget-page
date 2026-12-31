@@ -5,6 +5,7 @@ import { observer } from "mobx-react-lite";
 import EditIcon from "../../icons/EditIcon";
 import { NotBorderedIconButton } from "../IconButton/IconButton";
 import CheckIcon from "../../icons/CheckIcon";
+import { useTranslation } from "react-i18next";
 
 export const BaseEditableString = observer(
   ({
@@ -14,6 +15,7 @@ export const BaseEditableString = observer(
     onClick,
     className,
     size,
+    disabled,
   }: {
     label: string;
     placeholder?: string;
@@ -21,20 +23,31 @@ export const BaseEditableString = observer(
     onClick?: MouseEventHandler<HTMLDivElement>;
     className?: string;
     size: "small" | "normal";
+    disabled?: boolean;
   }) => {
+    const { t } = useTranslation();
     const [edit, setEdit] = useState<boolean>(false);
     const [value, setValue] = useState<string>();
+    const save = () => {
+      onChange(value ?? "");
+      setEdit(false);
+    };
 
     return (
       <>
         {!edit && (
           <Flex justify="center" align="center" className={className}>
-            <div className={`${size === "normal" ? classes.variablename : classes.smallvariablename}`} onClick={onClick}>
+            <div
+              className={`${size === "normal" ? classes.variablename : classes.smallvariablename}`}
+              onClick={onClick}
+            >
               {label === null || label === undefined || label === ""
                 ? placeholder
                 : label}
             </div>
             <NotBorderedIconButton
+              title={t("editable-string-edit")}
+              disabled={disabled}
               onClick={() => {
                 setValue(label);
                 setEdit(true);
@@ -47,17 +60,24 @@ export const BaseEditableString = observer(
         {edit && (
           <Flex align="center" gap={6} className={className}>
             <Input
+              autoFocus
+              aria-label={label}
               style={{ height: "38px" }}
               value={value}
               onChange={(value) => {
                 setValue((old) => value.target.value);
               }}
+              onClick={(event) => event.stopPropagation()}
+              onPressEnter={save}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  setEdit(false);
+                }
+              }}
             />
             <NotBorderedIconButton
-              onClick={() => {
-                onChange(value ?? "");
-                setEdit(false);
-              }}
+              title={t("editable-string-save")}
+              onClick={save}
             >
               <CheckIcon color="var(--oda-color-1000)" />
             </NotBorderedIconButton>
@@ -75,12 +95,14 @@ export const EditableString = observer(
     onChange,
     onClick,
     className,
+    disabled,
   }: {
     label: string;
     placeholder?: string;
     onChange: (newValue: string) => void;
     onClick?: MouseEventHandler<HTMLDivElement>;
     className?: string;
+    disabled?: boolean;
   }) => {
     return (
       <BaseEditableString
@@ -89,6 +111,7 @@ export const EditableString = observer(
         onChange={onChange}
         onClick={onClick}
         className={className}
+        disabled={disabled}
         size="normal"
       />
     );
@@ -102,12 +125,14 @@ export const SmallEditableString = observer(
     onChange,
     onClick,
     className,
+    disabled,
   }: {
     label: string;
     placeholder?: string;
     onChange: (newValue: string) => void;
     onClick?: MouseEventHandler<HTMLDivElement>;
     className?: string;
+    disabled?: boolean;
   }) => {
     return (
       <BaseEditableString
@@ -116,6 +141,7 @@ export const SmallEditableString = observer(
         onChange={onChange}
         onClick={onClick}
         className={className}
+        disabled={disabled}
         size="small"
       />
     );

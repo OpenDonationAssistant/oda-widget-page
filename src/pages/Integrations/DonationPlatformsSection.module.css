@@ -7,6 +7,16 @@
   font-size: 12px;
 }
 
+.webhooktitle {
+  font-size: 21px;
+  color: var(--oda-color-950);
+}
+
+.webhookurl {
+  font-family: monospace;
+  font-size: 12px;
+}
+
 .container {
   padding-top: 36px;
 }

@@ -7,7 +7,7 @@ import {
   Subtitle,
   Title,
 } from "../Overlay/Overlay";
-import { Flex, Spin } from "antd";
+import { Flex } from "antd";
 import classes from "./PresetsComponent.module.css";
 import { observer } from "mobx-react-lite";
 import { PresetStore, PresetStoreContext } from "../../stores/PresetStore";
@@ -25,6 +25,7 @@ import PrimaryButton from "../Button/PrimaryButton";
 import { Alert } from "./widgetsettings/alerts/Alerts";
 import { TwitchAlertData } from "../../pages/TwitchAlerts/types";
 import { useTranslation } from "react-i18next";
+import { Loading } from "../Loading/Loading";
 
 const PreviewImage = observer(
   ({ preset, onSelect }: { preset: Preset; onSelect: () => void }) => {
@@ -43,10 +44,11 @@ const PreviewImage = observer(
           onSelect();
         }}
       >
-        {url && (
-          <img src={url} style={{ overflow: "auto", borderRadius: "9px" }} />
-        )}
-        {!url && <Spin size="large" />}
+        <Loading store={{ loading: !url }}>
+          {url && (
+            <img src={url} style={{ overflow: "auto", borderRadius: "9px" }} />
+          )}
+        </Loading>
       </Card>
     );
   },
@@ -86,12 +88,7 @@ export const PresetWindow = ({
   }, [presetStore, type]);
 
   return (
-    <>
-      {loading && (
-        <Flex className="full-width" justify="center" align="center">
-          <Spin size="large" />
-        </Flex>
-      )}
+    <Loading store={{ loading }}>
       {personal && personal.length > 0 && (
         <Flex vertical className={`${classes.cardlistcontainer}`}>
           <Subtitle className={`${classes.presetsubtitle}`}>
@@ -124,7 +121,7 @@ export const PresetWindow = ({
           </CardList>
         </Flex>
       )}
-    </>
+    </Loading>
   );
 };
 

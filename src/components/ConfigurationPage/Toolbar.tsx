@@ -12,6 +12,8 @@ import WalletIcon from "../../icons/WalletIcon";
 import GuideIcon from "../../icons/GuideIcon";
 import IntegrationIcon from "../../icons/IntegrationIcon";
 import { WidgetData } from "../../types/WidgetData";
+import ODALogo from "../ODALogo/ODALogo";
+import compactLogo from "../ODALogo/oda-compact.png";
 
 enum Page {
   WIDGETS,
@@ -190,6 +192,24 @@ export default function Toolbar({ page }: { page: Page }) {
   const { t } = useTranslation();
   const { features } = useLoaderData() as WidgetData;
   const [buttons, setButtons] = useState<Section[]>([]);
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    const value = localStorage.getItem("toolbarCollapsed");
+    if (value === null || value === undefined) {
+      return false;
+    }
+    try {
+      return JSON.parse(value) === true;
+    } catch {
+      return false;
+    }
+  });
+  const [hovered, setHovered] = useState<{
+    icon: ReactNode;
+    label: string;
+    selected: boolean;
+    top: number;
+    left: number;
+  } | null>(null);
 
   useEffect(() => {
     if (features.find((f) => f.name === "Bots")?.state === "ENABLED") {
@@ -199,26 +219,135 @@ export default function Toolbar({ page }: { page: Page }) {
     }
   }, [features]);
 
+  function showPopup(
+    target: HTMLElement,
+    icon: ReactNode,
+    label: string,
+    selected: boolean,
+  ) {
+    if (!collapsed) {
+      return;
+    }
+    const rect = target.getBoundingClientRect();
+    setHovered({ icon, label, selected, top: rect.top, left: rect.left });
+  }
+
   return (
-    <div className={`${style.toolbar}`}>
-      {buttons.map((button) => (
-        <NewFeature show={false} key={button.label}>
-          <button
-            key={button.label}
-            className={`${style.button} ${
-              page === button.page ? "selected" : "inactive"
-            }`}
-            onClick={() => navigate(button.url)}
+    <>
+      <div className={`${style.toolbar} ${collapsed ? style.compact : ""}`}>
+        <div className={style.menu}>
+          <div
+            className={`${style.logo} ${collapsed ? style.compactLogo : ""}`}
           >
-            {page === button.page ? button.active : button.nonactive}
-            <span className={`${classes.toolbarbuttontitle}`}>
-              {t(button.label)}
+            {collapsed ? (
+              <img src={compactLogo} alt="ODA" width={48} height={48} />
+            ) : (
+              <ODALogo />
+            )}
+          </div>
+          {buttons.map((button) => {
+            const selected = page === button.page;
+            const icon = selected ? button.active : button.nonactive;
+            const label = t(button.label);
+            return (
+              <NewFeature show={false} key={button.label}>
+                <button
+                  key={button.label}
+                  type="button"
+                  aria-label={label}
+                  className={`${style.button} ${
+                    selected ? "selected" : "inactive"
+                  }`}
+                  onClick={() => {
+                    setHovered(null);
+                    navigate(button.url);
+                  }}
+                  onMouseEnter={(event) =>
+                    showPopup(event.currentTarget, icon, label, selected)
+                  }
+                  onMouseLeave={() => setHovered(null)}
+                  onFocus={(event) =>
+                    showPopup(event.currentTarget, icon, label, selected)
+                  }
+                  onBlur={() => setHovered(null)}
+                >
+                  {icon}
+                  {!collapsed && (
+                    <span className={`${classes.toolbarbuttontitle}`}>
+                      {label}
+                    </span>
+                  )}
+                </button>
+              </NewFeature>
+            );
+          })}
+          {!collapsed && <NewsComponent />}
+        </div>
+        <button
+          type="button"
+          className={style.collapseButton}
+          onClick={() => {
+            setHovered(null);
+            setCollapsed((value) => {
+              const next = !value;
+              localStorage.setItem(
+                "toolbarCollapsed",
+                JSON.stringify(next),
+              );
+              return next;
+            });
+          }}
+          aria-label={t(collapsed ? "toolbar-expand" : "toolbar-collapse")}
+          onMouseEnter={(event) =>
+            showPopup(
+              event.currentTarget,
+              <span
+                className={`material-symbols-sharp ${style.collapseIcon}`}
+              >
+                {collapsed ? "chevron_right" : "chevron_left"}
+              </span>,
+              t(collapsed ? "toolbar-expand" : "toolbar-collapse"),
+              false,
+            )
+          }
+          onMouseLeave={() => setHovered(null)}
+          onFocus={(event) =>
+            showPopup(
+              event.currentTarget,
+              <span
+                className={`material-symbols-sharp ${style.collapseIcon}`}
+              >
+                {collapsed ? "chevron_right" : "chevron_left"}
+              </span>,
+              t(collapsed ? "toolbar-expand" : "toolbar-collapse"),
+              false,
+            )
+          }
+          onBlur={() => setHovered(null)}
+        >
+          <span className={`material-symbols-sharp ${style.collapseIcon}`}>
+            {collapsed ? "chevron_right" : "chevron_left"}
+          </span>
+          {!collapsed && (
+            <span className={style.collapseButtonLabel}>
+              {t("toolbar-collapse")}
             </span>
-          </button>
-        </NewFeature>
-      ))}
-      <NewsComponent />
-    </div>
+          )}
+        </button>
+      </div>
+      {collapsed && hovered && (
+        <div
+          className={`${style.button} ${style.popupButton} ${
+            hovered.selected ? "selected" : "inactive"
+          }`}
+          style={{ top: hovered.top, left: hovered.left }}
+          aria-hidden="true"
+        >
+          {hovered.icon}
+          <span className={style.buttonLabel}>{hovered.label}</span>
+        </div>
+      )}
+    </>
   );
 }
 

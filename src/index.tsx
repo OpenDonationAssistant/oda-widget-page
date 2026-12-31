@@ -26,7 +26,6 @@ import PaymentGatewaysConfiguration from "./pages/PaymentGatewaysConfiguration/P
 import { WidgetData } from "./types/WidgetData";
 import { HistoryPage } from "./pages/History/HistoryPage";
 import { ConfigProvider, Flex, theme } from "antd";
-import { useTranslation } from "react-i18next";
 import "./i18n";
 import "animate.css";
 import WidgetWrapper from "./WidgetWrapper";
@@ -47,7 +46,6 @@ import CommandsRewardsPage from "./pages/CommandsRewards/CommandsRewardsPage";
 import LoyaltyPage from "./pages/Loyalty/LoyaltyPage";
 import { GuidesPage } from "./pages/Guides/GuidesPage";
 import { IntegrationsPage } from "./pages/Integrations/IntegrationsPage";
-import UtilityButton from "./components/Button/UtilityButton";
 import WarningsPanel from "./components/WarningsPanel/WarningsPanel";
 import HorizontalEventsPage from "./pages/HorizontalEvents/HorizontalEventsPage";
 import { FontContext, FontStore } from "./stores/FontStore";
@@ -190,7 +188,6 @@ function detectPage(path: string): Page {
 }
 
 function ConfigurationPageTemplate() {
-  const { t } = useTranslation();
   const { recipientId } = useLoaderData() as WidgetData;
   const location = useLocation();
   const page = detectPage(location.pathname);
@@ -202,53 +199,18 @@ function ConfigurationPageTemplate() {
 
   return (
     <>
-      <Flex
-        id="support-buttons"
-        style={{
-          position: "absolute",
-          bottom: "12px",
-          right: "15px",
-          paddingTop: "36px",
-        }}
-        gap={9}
-      >
-        <UtilityButton
-          onClick={() => window.open("https://yoomoney.ru/to/4100118300145014")}
-        >
-          {t("footer-support")}
-        </UtilityButton>
-        <UtilityButton
-          onClick={() => window.open("https://t.me/+mM61pLIJkZM2Y2E6")}
-        >
-          {t("footer-feedback")}
-        </UtilityButton>
-      </Flex>
-      <AntHeader>
-        <Header />
-      </AntHeader>
-      <Flex vertical className="newstyle">
-        <Flex style={{ paddingTop: "18px" }}>
-          <style
-            dangerouslySetInnerHTML={{
-              __html: `
+      <Flex className="newstyle" style={{ minHeight: "100vh" }}>
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
         #root {
           min-height: 100vh;
-          padding-bottom: 90px;
         }`,
-            }}
-          />
-          <style
-            dangerouslySetInnerHTML={{
-              __html: `
-        body {
-          padding-left: 18px;
-          padding-right: 18px;
-        }`,
-            }}
-          />
-          <style
-            dangerouslySetInnerHTML={{
-              __html: `
+          }}
+        />
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
         body::before {
           content: "";
           position: fixed;
@@ -256,42 +218,57 @@ function ConfigurationPageTemplate() {
           right: 0;
           z-index: -1;
           display: block;
-          background-color: #2d3436;
-          background-image: linear-gradient(345deg, #0c0d0e 0%, #000000 58%);
           width: 100%;
           height: 100%;
         }`,
-            }}
-          />
-          <Toolbar page={page} />
+          }}
+        />
+        <Toolbar page={page} />
+        <Flex
+          vertical
+          style={{
+            flex: 1,
+            minWidth: 0,
+            backgroundColor: "var(--oda-color-100)",
+          }}
+        >
+          <AntHeader>
+            <Header />
+          </AntHeader>
           <Flex
             style={{
-              marginLeft: "24px",
+              flex: 1,
               width: "100%",
-              marginRight: "24px",
-              paddingBottom: "60px",
             }}
-            className="full-width"
           >
-            <Content
-              className={`newstyle`}
+            <Flex
               style={{
-                paddingTop: "15px",
-                borderRadius: "16px",
-                backgroundColor: "var(--oda-color-100)",
+                marginLeft: "24px",
+                width: "100%",
+                marginRight: "24px",
+                paddingBottom: "60px",
               }}
+              className="full-width"
             >
-              <WarningsPanel />
-              <FontContext.Provider value={fontStore}>
-                <WidgetStoreContext.Provider value={widgetStore}>
-                  <PaymentPageConfigContext.Provider value={paymentPageConfig}>
-                    <Outlet />
-                  </PaymentPageConfigContext.Provider>
-                </WidgetStoreContext.Provider>
-              </FontContext.Provider>
-            </Content>
+              <Content
+                className={`newstyle`}
+                style={{
+                  backgroundColor: "var(--oda-color-100)",
+                }}
+              >
+                <WarningsPanel />
+                <FontContext.Provider value={fontStore}>
+                  <WidgetStoreContext.Provider value={widgetStore}>
+                    <PaymentPageConfigContext.Provider
+                      value={paymentPageConfig}
+                    >
+                      <Outlet />
+                    </PaymentPageConfigContext.Provider>
+                  </WidgetStoreContext.Provider>
+                </FontContext.Provider>
+              </Content>
+            </Flex>
           </Flex>
-          <div className="right-space" />
         </Flex>
       </Flex>
     </>

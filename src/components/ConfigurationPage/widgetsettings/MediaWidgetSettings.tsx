@@ -55,10 +55,14 @@ export class MediaWidgetSettings extends AbstractWidgetSettings {
             }),
             vkRequests,
             new BooleanProperty({
+              name: "rutubeEnabled",
+              value: false,
+              displayName: "media-requests-rutube",
+            }),
+            new BooleanProperty({
               name: "showQueueSizeOnPage",
               value: true,
-              displayName:
-                "media-show-queue-size-on-page",
+              displayName: "media-show-queue-size-on-page",
             }),
             tarification,
             new NumberProperty({

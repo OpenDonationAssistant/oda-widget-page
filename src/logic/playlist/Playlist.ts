@@ -1,5 +1,5 @@
 import { markListened } from "../../components/MediaWidget/api";
-import { Song } from "../../components/MediaWidget/types";
+import { Song } from "../../components/MediaWidget/song";
 import { log } from "../../logging";
 import { publish } from "../../socket";
 import { IPlaylistChangesListener } from "./PlaylistChangesListener";
@@ -48,11 +48,10 @@ class Playlist {
 
   addSongs(songs: Song[]) {
     songs.forEach((song) => {
+      const originId = song.provider.videoId();
       if (
-        this._songs.some(
-          (existing) =>
-            existing.originId && existing.originId === song.originId,
-        )
+        originId &&
+        this._songs.some((existing) => existing.provider.equals(song.provider))
       ) {
         log.debug("skipping playlist update because of same song");
         return;
@@ -73,7 +72,7 @@ class Playlist {
     if (index < 0 || index >= this._songs.length) {
       return;
     }
-    const id = this._songs[index].id;
+    const id = this._songs[index].data.id;
     if (id) {
       markListened(id);
     }
@@ -96,14 +95,14 @@ class Playlist {
     }
     let currentSongId: string | null = null;
     if (this._index != null) {
-      currentSongId = this._songs[this._index].id;
+      currentSongId = this._songs[this._index].data.id;
     }
     const song = this._songs[from];
     this._songs.splice(from, 1);
     this._songs.splice(to, 0, song);
     if (currentSongId) {
       const newIndex = this._songs.findIndex(
-        (song) => song.id === currentSongId,
+        (song) => song.data.id === currentSongId,
       );
       this._index = newIndex;
     }
@@ -139,12 +138,12 @@ class Playlist {
 
   markListened(id: string): void {
     this._songs.map((song) => {
-      if (song.id === id) {
-        markListened(song.id);
+      if (song.data.id === id) {
+        markListened(song.data.id);
       }
       return song;
     });
-    if (this.song()?.id === id) {
+    if (this.song()?.data.id === id) {
       this.nextSong();
     }
   }

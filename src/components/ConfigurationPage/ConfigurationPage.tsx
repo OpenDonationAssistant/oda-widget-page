@@ -47,6 +47,7 @@ import {
 } from "./AddWidgetWizard";
 import { reaction } from "mobx";
 import { log } from "../../logging";
+import SubActionButton from "../Button/SubActionButton";
 
 const Widgets = observer(({ asCards }: { asCards: boolean }) => {
   const { t } = useTranslation();
@@ -244,6 +245,7 @@ export default function ConfigurationPage() {
 
   const code = localStorage.getItem("code");
   const authState = localStorage.getItem("state");
+
   if (code) {
     console.log({ code, authState }, "code and state");
     localStorage.removeItem("code");
@@ -326,29 +328,27 @@ export default function ConfigurationPage() {
           </Dialog>
         </Overlay>
       </ModalStateContext.Provider>
-      <Flex justify="space-between" align="center">
+      <Flex align="center" gap={21}>
         <h1 className={`${classes.header}`}>{t("menu-widgets")}</h1>
-        <Flex
-          className="full-width"
-          justify="flex-end"
-          style={{ marginBottom: "9px" }}
-        >
-          <NotBorderedIconButton
+        <Flex align="center" gap={9} style={{ marginBottom: "6px" }}>
+          <SubActionButton
+            icon={<LinesIcon />}
             onClick={() => {
               setAsCards(false);
               localStorage.setItem("asCards", JSON.stringify(false));
             }}
           >
-            <LinesIcon />
-          </NotBorderedIconButton>
-          <NotBorderedIconButton
+            Списком
+          </SubActionButton>
+          <SubActionButton
+            icon={<CardsIcon />}
             onClick={() => {
               setAsCards(true);
               localStorage.setItem("asCards", JSON.stringify(true));
             }}
           >
-            <CardsIcon />
-          </NotBorderedIconButton>
+            Карточками
+          </SubActionButton>
         </Flex>
       </Flex>
       <WidgetList asCards={asCards} />

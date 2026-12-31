@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { v4 as uuidv4 } from "uuid";
 import axios from "axios";
 import { useLoaderData } from "react-router";
 import { log } from "../../logging";
 import { Playlist } from "../../logic/playlist/Playlist";
-import { Provider, Song } from "./types";
+import { Provider, ProviderKind } from "./provider";
+import { Song, SongFactory } from "./song";
 import { WidgetData } from "../../types/WidgetData";
-import { sleep } from "../../utils";
 import { useTranslation } from "react-i18next";
 
 export default function AddMediaPopup({ playlist }: { playlist: Playlist }) {
@@ -34,20 +33,15 @@ export default function AddMediaPopup({ playlist }: { playlist: Playlist }) {
       )
       .then((data) => data.data)
       .then((list) => {
-        const songs = list.map((video) => {
-          let id = uuidv4();
-          let song = {
-            src: `https://www.youtube.com/watch?v=${videoId}`,
-            type: "video/youtube",
-            id: id,
-            originId: videoId, // todo remove originId?
-            owner: recipientId,
-            title: video.snippet.title,
-            provider: Provider.YOUTUBE,
-          };
-          return song;
-        });
-        songs.forEach((song: Song) => playlist.addSong(song));
+        const songs: Song[] = list.map(
+          (video: { snippet: { title: string } }) =>
+            SongFactory.create({
+              url: `https://www.youtube.com/watch?v=${videoId}`,
+              owner: recipientId,
+              title: video.snippet.title,
+            }),
+        );
+        songs.forEach((song) => playlist.addSong(song));
         return list.title;
       });
   }
@@ -60,19 +54,15 @@ export default function AddMediaPopup({ playlist }: { playlist: Playlist }) {
       )
       .then((data) => data.data)
       .then((list) => {
-        const songs = list.items.map((video) => {
-          let id = uuidv4();
-          let song = {
-            src: `https://www.youtube.com/watch?v=${video.id}`,
-            type: "video/youtube",
-            id: id,
-            originId: id, // todo remove originId?
-            owner: recipientId,
-            title: video.snippet.title,
-          };
-          return song;
-        });
-        songs.forEach((song: Song) => playlist.addSong(song));
+        const songs: Song[] = list.items.map(
+          (video: { id: string; snippet: { title: string } }) =>
+            SongFactory.create({
+              url: `https://www.youtube.com/watch?v=${video.id}`,
+              owner: recipientId,
+              title: video.snippet.title,
+            }),
+        );
+        songs.forEach((song) => playlist.addSong(song));
         return list.title;
       });
   }
@@ -105,22 +95,17 @@ export default function AddMediaPopup({ playlist }: { playlist: Playlist }) {
         localStorage.setItem("playlists", JSON.stringify(filteredPlaylists));
       });
     } else {
-      if (url.includes("vkvideo")) {
-        const originId = url.replace("https://vkvideo.ru/video", "");
-        log.debug({ vkId: originId }, "parsed vkId");
-        playlist.addSong({
-          id: uuidv4(),
-          originId: originId,
-          src: url,
-          provider: Provider.VK,
-          type: "vk",
-          owner: recipientId,
-          title: "Unknown",
-        });
+      const provider = Provider.fromUrl(url);
+      if (provider.is(ProviderKind.VK) || provider.is(ProviderKind.RUTUBE)) {
+        playlist.addSong(
+          SongFactory.create({
+            url: url,
+            owner: recipientId,
+            title: "Unknown",
+          }),
+        );
       } else {
-        const youtube_url_regexp =
-          /^((?:https?:)?\/\/)?((?:www|m)\.)?((?:youtube(-nocookie)?\.com|youtu.be))(\/(?:[\w\-]+\?v=|embed\/|v\/)?)([\w\-]+)(\S+)?$/g;
-        const videoId = youtube_url_regexp.exec(url)?.at(6);
+        const videoId = provider.videoId();
         log.debug({ videoId: videoId }, "parsed videoId");
         videoId && addVideo(videoId);
       }

@@ -5,7 +5,7 @@ import { findSetting } from "../utils";
 import { useLoaderData } from "react-router";
 import AddMediaPopup from "./AddMediaPopup";
 import { Playlist } from "../../logic/playlist/Playlist";
-import { Provider, Song } from "./types";
+import { Song } from "./song";
 import { WidgetData } from "../../types/WidgetData";
 import classes from "./PlaylistComponent.module.css";
 import { useTranslation } from "react-i18next";
@@ -85,8 +85,8 @@ export default function PlaylistComponent({
               {songs.map((song, index) => {
                 return (
                   <Draggable
-                    key={song.id}
-                    draggableId={song.id}
+                    key={song.data.id}
+                    draggableId={song.data.id}
                     index={index}
                   >
                     {(draggable) => (
@@ -94,18 +94,14 @@ export default function PlaylistComponent({
                         ref={draggable.innerRef}
                         {...draggable.draggableProps}
                         {...draggable.dragHandleProps}
-                        key={song.id}
+                        key={song.data.id}
                         className={`list-group-item ${
                           index === current ? classes.current : ""
                         } ${classes.listgroupitem}`}
                       >
                         <img
-                          src={`${
-                            song.provider === Provider.VK
-                              ? "/icons/vkontakte.png"
-                              : "/icons/youtube.png"
-                          }`}
-                          alt="youtube"
+                          src={song.provider.icon()}
+                          alt=""
                           className={`${classes.providericon}`}
                         />
                         <div>
@@ -113,7 +109,7 @@ export default function PlaylistComponent({
                             <button
                               className="btn btn-outline-light play"
                               onClick={() => {
-                                const id = playlist.song()?.id;
+                                const id = playlist.song()?.data.id;
                                 if (id) {
                                   playlist.markListened(id);
                                 }
@@ -128,7 +124,7 @@ export default function PlaylistComponent({
                               className="btn btn-outline-light share"
                               onClick={() => {
                                 window.open(
-                                  song.src,
+                                  song.data.url,
                                   undefined,
                                   "popup=true",
                                 );
@@ -153,7 +149,7 @@ export default function PlaylistComponent({
                               className="song-title"
                               ref={activeRef}
                             >
-                              {index + 1}. {song.title}
+                              {index + 1}. {song.data.title}
                             </div>
                           )}
                           {index !== current && (
@@ -161,7 +157,7 @@ export default function PlaylistComponent({
                               style={playlistSongTitleStyle}
                               className="song-title"
                             >
-                              {index + 1}. {song.title}
+                              {index + 1}. {song.data.title}
                             </div>
                           )}
                           <div
@@ -170,7 +166,7 @@ export default function PlaylistComponent({
                           >
                             {" "}
                             {t("media-requested-by", {
-                              owner: song.owner,
+                              owner: song.data.owner,
                             })}
                           </div>
                         </div>

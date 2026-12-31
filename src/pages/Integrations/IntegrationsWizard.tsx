@@ -19,6 +19,9 @@ import { uuidv7 } from "uuidv7";
 import { useLoaderData } from "react-router";
 import { WidgetData } from "../../types/WidgetData";
 import { Trans, useTranslation } from "react-i18next";
+import SubActionButton from "../../components/Button/SubActionButton";
+import CopyIcon from "../../icons/CopyIcon";
+import { paywallWebhookUrl } from "./paywallWebhook";
 
 export class IntegrationWizardStore {
   private _system:
@@ -32,6 +35,7 @@ export class IntegrationWizardStore {
     | "paywall"
     | null = null;
   private _accessToken: string = "";
+  private _paywallTokenId: string = uuidv7();
 
   constructor() {
     makeAutoObservable(this);
@@ -62,6 +66,14 @@ export class IntegrationWizardStore {
 
   public get accessToken(): string {
     return this._accessToken;
+  }
+
+  public get paywallTokenId(): string {
+    return this._paywallTokenId;
+  }
+
+  public regeneratePaywallTokenId() {
+    this._paywallTokenId = uuidv7();
   }
 }
 
@@ -149,6 +161,21 @@ export const ChooseDonationPlatformComponent = observer(() => {
           </CardTitle>
           <div className={`${classes.description}`}>
             <Trans i18nKey="integration-tribute-description" />
+          </div>
+        </Flex>
+      </Card>
+      <Card
+        selected={context.system === "paywall"}
+        onClick={() => (context.system = "paywall")}
+      >
+        <Flex className="full-width" vertical justify="flex-start">
+          <CardTitle>
+            <Flex gap={9} align="center">
+              <span>{t("integration-paywall-title")}</span>
+            </Flex>
+          </CardTitle>
+          <div className={`${classes.description}`}>
+            <Trans i18nKey="integration-paywall-description" />
           </div>
         </Flex>
       </Card>
@@ -257,6 +284,66 @@ export const AddDonatePayTokenComponent = observer(() => {
   );
 });
 
+export const PaywallWebhookComponent = observer(() => {
+  const { t } = useTranslation();
+  const context = useContext(IntegrationWizardStoreContext);
+  const [copied, setCopied] = useState(false);
+  const url = paywallWebhookUrl(context.paywallTokenId);
+
+  return (
+    <Flex vertical gap={12} className={`${classes.content}`}>
+      <div className={`${classes.instruction}`}>
+        <Trans i18nKey="integration-paywall-wizard-webhook-instruction" />
+      </div>
+      <Flex vertical gap={6} className="full-width">
+        <div className={`${classes.webhooktitle}`}>
+          {t("integration-paywall-webhook-title")}
+        </div>
+        <div className={`${classes.description}`}>
+          {t("integration-paywall-webhook-description")}
+        </div>
+        <Flex gap={3} vertical align="flex-end" className="full-width">
+          <Input
+            readOnly
+            aria-label={t("integration-paywall-webhook-title")}
+            className={`${classes.webhookurl}`}
+            value={url}
+          />
+          <SubActionButton
+            onClick={() => {
+              navigator.clipboard
+                .writeText(url)
+                .then(() => setCopied(true))
+                .catch(() => setCopied(false));
+            }}
+            icon={<CopyIcon />}
+          >
+            {t(copied ? "integration-copy-success" : "integration-copy")}
+          </SubActionButton>
+        </Flex>
+      </Flex>
+    </Flex>
+  );
+});
+
+export const AddPaywallSecretComponent = observer(() => {
+  const { t } = useTranslation();
+  const context = useContext(IntegrationWizardStoreContext);
+
+  return (
+    <Flex vertical gap={12} className={`${classes.content}`}>
+      <Input.Password
+        value={context.accessToken}
+        aria-label={t("integration-paywall-secret-title")}
+        placeholder={t("integration-paywall-secret-placeholder")}
+        onChange={(value) => {
+          context.accessToken = value.target.value.trim();
+        }}
+      />
+    </Flex>
+  );
+});
+
 export const DonationPlatformWizard = observer(
   ({ tokenStore }: { tokenStore: TokenStore }) => {
     const selection = useContext(IntegrationWizardStoreContext);
@@ -278,6 +365,10 @@ export const DonationPlatformWizard = observer(
               }
               if (selection.system === "donate.stream") {
                 selection.accessToken = uuidv7();
+                return Promise.resolve(true);
+              }
+              if (selection.system === "paywall") {
+                selection.regeneratePaywallTokenId();
                 return Promise.resolve(true);
               }
               return Promise.resolve(selection.system !== null);
@@ -334,15 +425,29 @@ export const DonationPlatformWizard = observer(
           },
           {
             title: "integration-wizard-add-donation-platform",
-            subtitle: "integration-wizard-enter-connection-info",
-            content: <AddDonatePayTokenComponent />,
+            subtitle: "integration-wizard-paywall-subtitle",
+            content: <PaywallWebhookComponent />,
+            condition: () => {
+              return Promise.resolve(selection.system === "paywall");
+            },
+            isInformation: true,
+          },
+          {
+            title: "integration-wizard-add-donation-platform",
+            subtitle: "integration-wizard-paywall-secret-subtitle",
+            content: <AddPaywallSecretComponent />,
             condition: () => {
               return Promise.resolve(selection.system === "paywall");
             },
             handler: () => {
-              log.debug({ system: selection.system }, "handling adding token");
-              if (selection.system === "tribute") {
-                tokenStore.addToken("Tribute", selection.accessToken);
+              log.debug({ system: selection.system }, "handling paywall token");
+              if (selection.system === "paywall" && selection.accessToken) {
+                tokenStore.addToken(
+                  "Paywall",
+                  selection.accessToken,
+                  undefined,
+                  selection.paywallTokenId,
+                );
                 return Promise.resolve(true);
               }
               return Promise.resolve(false);
@@ -354,6 +459,7 @@ export const DonationPlatformWizard = observer(
           log.debug("resetting integration page wizard");
           selection.system = null;
           selection.accessToken = "";
+          selection.regeneratePaywallTokenId();
         },
       }),
     );

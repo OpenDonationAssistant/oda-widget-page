@@ -1,5 +1,5 @@
 import { PlaylistController } from "./PlaylistController";
-import { Song } from "./types";
+import { Song } from "./song";
 
 interface IPlayer {
   id: string;

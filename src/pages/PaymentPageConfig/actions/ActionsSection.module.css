@@ -1,0 +1,41 @@
+.hint {
+  color: var(--oda-color-500);
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.grouptitle {
+  overflow-wrap: anywhere;
+}
+
+.actionrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.actionname {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.actionprice {
+  flex: 0 0 auto;
+  & div[class^="InputNumber_inputcontainer"] {
+    height: 56px;
+  }
+}
+
+.addwrap {
+  padding-top: 3px;
+}
+
+.empty {
+  color: var(--oda-color-500);
+  padding: 0 10px 12px 10px;
+}
+
+.buttons {
+  margin-top: 36px;
+}

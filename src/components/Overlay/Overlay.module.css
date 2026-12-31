@@ -1,12 +1,14 @@
 .container {
-  width: 100%;
-  height: calc(max(100%,100vh));
-  position: absolute;
+  position: fixed;
   top: 0;
+  right: 0;
+  bottom: 0;
   left: 0;
   z-index: 200;
   display: flex;
   justify-content: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .back {

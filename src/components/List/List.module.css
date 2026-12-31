@@ -3,6 +3,7 @@
 }
 
 .listitem {
+  --oda-list-title-font-size: 24px;
   min-height: 60px;
   padding: 12px 15px;
   color: var(--oda-color-950);
@@ -20,6 +21,11 @@
 .collapsible {
   background-color: var(--oda-color-150);
   border-radius: 12px;
+}
+
+.collapsible.opened .listitem:hover {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .listitemcontent{

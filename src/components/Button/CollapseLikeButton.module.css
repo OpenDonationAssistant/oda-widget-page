@@ -11,4 +11,11 @@
     background-color: var(--oda-color-250);
     cursor: pointer;
   }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  &:disabled:hover {
+    background-color: var(--oda-color-150);
+  }
 }

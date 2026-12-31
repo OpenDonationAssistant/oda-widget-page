@@ -12,6 +12,7 @@
     "@grafana/faro-web-tracing": "^1.19.0",
     "@microsoft/signalr": "^10.0.0",
     "@monaco-editor/react": "^4.7.0",
+    "@opendonationassistant/actions-service": "^0.2.0",
     "@opendonationassistant/automation-service": "^0.6.0",
     "@opendonationassistant/history-service": "^0.20.0",
     "@opendonationassistant/kick-service": "^0.1.0",

@@ -6,18 +6,21 @@ export function NotBorderedIconButton({
   children,
   onClick,
   className,
-  title
-}:{
+  title,
+  disabled,
+}: {
   children: ReactNode;
   onClick: () => void;
   className?: string;
   title?: string;
-}){
+  disabled?: boolean;
+}) {
   return (
     <>
       <button
         className={`${classes.button} ${classes.notbordered} ${className ? className : ""}`}
         title={title}
+        disabled={disabled}
         onClick={() => {
           onClick();
         }}
@@ -33,15 +36,21 @@ export function NotBorderedIconButton({
 export function BorderedIconButton({
   children,
   onClick,
-  className
+  title,
+  disabled,
+  className,
 }: {
   children: ReactNode;
   onClick: () => void;
+  title?: string;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
     <>
       <button
+        title={title}
+        disabled={disabled}
         className={`${classes.button} ${classes.bordered} ${className ? className : ""}`}
         onClick={() => {
           onClick();

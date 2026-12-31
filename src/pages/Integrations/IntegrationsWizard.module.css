@@ -10,3 +10,13 @@
   margin-top: 12px;
   width: 100%;
 }
+
+.webhooktitle{
+  font-size: 21px;
+  color: var(--oda-color-950);
+}
+
+.webhookurl{
+  font-family: monospace;
+  font-size: 12px;
+}
