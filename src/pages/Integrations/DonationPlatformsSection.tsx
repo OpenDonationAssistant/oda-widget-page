@@ -330,7 +330,11 @@ export const DonationPlatformsSection = observer(({}) => {
                 className="full-width"
                 align="center"
               >
-                <Flex gap={9} align="center" style={{ height: "fit-content" }}>
+                <Flex
+                  gap={9}
+                  align="center"
+                  style={{ height: "fit-content", minWidth: 0 }}
+                >
                   {icons.get(token.system)}
                   <CardTitle>{token.system}</CardTitle>
                   <Switch

@@ -20,3 +20,10 @@
   font-family: monospace;
   font-size: 12px;
 }
+
+.platformtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -21,6 +21,10 @@ import { WidgetData } from "../../types/WidgetData";
 import { Trans, useTranslation } from "react-i18next";
 import InputToCopy from "../../components/InputToCopy/InputToCopy";
 import { paywallWebhookUrl } from "./paywallWebhook";
+import DonationAlertsIcon from "../../icons/DonationAlertsIcon";
+import DonateXIcon from "../../icons/DonateXIcon";
+import DonatePayIcon from "../../icons/DonatePayIcon";
+import WalletIcon from "../../icons/WalletIcon";
 
 export class IntegrationWizardStore {
   private _system:
@@ -91,7 +95,12 @@ export const ChooseDonationPlatformComponent = observer(() => {
         onClick={() => (context.system = "donationalerts")}
       >
         <Flex className="full-width" vertical justify="flex-start">
-          <CardTitle>DonationAlerts</CardTitle>
+          <CardTitle>
+            <Flex gap={9} align="center">
+              <DonationAlertsIcon color="var(--oda-primary-color)" />
+              <span className={classes.platformtitle}>DonationAlerts</span>
+            </Flex>
+          </CardTitle>
           <div className={`${classes.description}`}>
             <Trans
               i18nKey="integration-donationalerts-description"
@@ -105,7 +114,14 @@ export const ChooseDonationPlatformComponent = observer(() => {
         onClick={() => (context.system = "unofficialdonationalerts")}
       >
         <Flex className="full-width" vertical justify="flex-start">
-          <CardTitle>{t("integration-unofficial-title")}</CardTitle>
+          <CardTitle>
+            <Flex gap={9} align="center">
+              <DonationAlertsIcon color="var(--oda-primary-color)" />
+              <span className={classes.platformtitle}>
+                {t("integration-unofficial-title")}
+              </span>
+            </Flex>
+          </CardTitle>
           <div className={`${classes.description}`}>
             <Trans i18nKey="integration-unofficial-description" />
           </div>
@@ -122,7 +138,12 @@ export const ChooseDonationPlatformComponent = observer(() => {
         onClick={() => (context.system = "donatex")}
       >
         <Flex className="full-width" vertical justify="flex-start">
-          <CardTitle>DonateX</CardTitle>
+          <CardTitle>
+            <Flex gap={9} align="center">
+              <DonateXIcon color="var(--oda-primary-color)" />
+              <span className={classes.platformtitle}>DonateX</span>
+            </Flex>
+          </CardTitle>
           <div className={`${classes.description}`}>
             <Trans i18nKey="integration-donatex-description" />
           </div>
@@ -133,7 +154,12 @@ export const ChooseDonationPlatformComponent = observer(() => {
         onClick={() => (context.system = "donatepay.ru")}
       >
         <Flex className="full-width" vertical justify="flex-start">
-          <CardTitle>DonatePay.ru</CardTitle>
+          <CardTitle>
+            <Flex gap={9} align="center">
+              <DonatePayIcon color="var(--oda-primary-color)" />
+              <span className={classes.platformtitle}>DonatePay.ru</span>
+            </Flex>
+          </CardTitle>
           <div className={`${classes.description}`}>
             <Trans i18nKey="integration-donatepay-ru-description" />
           </div>
@@ -144,7 +170,12 @@ export const ChooseDonationPlatformComponent = observer(() => {
         onClick={() => (context.system = "donatepay.eu")}
       >
         <Flex className="full-width" vertical justify="flex-start">
-          <CardTitle>DonatePay.eu</CardTitle>
+          <CardTitle>
+            <Flex gap={9} align="center">
+              <DonatePayIcon color="var(--oda-primary-color)" />
+              <span className={classes.platformtitle}>DonatePay.eu</span>
+            </Flex>
+          </CardTitle>
           <div className={`${classes.description}`}>
             <Trans i18nKey="integration-donatepay-eu-description" />
           </div>
@@ -170,7 +201,10 @@ export const ChooseDonationPlatformComponent = observer(() => {
         <Flex className="full-width" vertical justify="flex-start">
           <CardTitle>
             <Flex gap={9} align="center">
-              <span>{t("integration-paywall-title")}</span>
+              <WalletIcon color="var(--oda-primary-color)" />
+              <span className={classes.platformtitle}>
+                {t("integration-paywall-title")}
+              </span>
             </Flex>
           </CardTitle>
           <div className={`${classes.description}`}>

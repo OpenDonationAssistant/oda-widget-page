@@ -15,10 +15,13 @@ import {
 import { createContext, useContext, useEffect, useState } from "react";
 import { SelectedIndexContext } from "../../stores/SelectedIndexStore";
 import { uuidv7 } from "uuidv7";
-import { Input } from "antd";
+import { Flex, Input } from "antd";
 import { useTokenStore } from "../../stores/TokenStore";
 import classes from "./IntegrationsWizard.module.css";
 import { Trans, useTranslation } from "react-i18next";
+import TwitchIcon from "../../icons/TwitchIcon";
+import KickIcon from "../../icons/KickIcon";
+import VKLiveIcon from "../../icons/VKLiveIcon";
 
 export const ChooseStreamingPlatformComponent = observer(() => {
   const continuation = useContext(ContinuationContext);
@@ -33,7 +36,12 @@ export const ChooseStreamingPlatformComponent = observer(() => {
           continuation.canContinue = true;
         }}
       >
-        <CardTitle>Twitch</CardTitle>
+        <CardTitle>
+          <Flex gap={9} align="center">
+            <TwitchIcon />
+            <span className={classes.platformtitle}>Twitch</span>
+          </Flex>
+        </CardTitle>
       </Card>
       <Card
         selected={selection.id === "vklive"}
@@ -42,7 +50,12 @@ export const ChooseStreamingPlatformComponent = observer(() => {
           continuation.canContinue = true;
         }}
       >
-        <CardTitle>VKLive</CardTitle>
+        <CardTitle>
+          <Flex gap={9} align="center">
+            <VKLiveIcon />
+            <span className={classes.platformtitle}>VKLive</span>
+          </Flex>
+        </CardTitle>
       </Card>
       <Card
         selected={selection.id === "kick"}
@@ -51,7 +64,12 @@ export const ChooseStreamingPlatformComponent = observer(() => {
           continuation.canContinue = true;
         }}
       >
-        <CardTitle>Kick</CardTitle>
+        <CardTitle>
+          <Flex gap={9} align="center">
+            <KickIcon />
+            <span className={classes.platformtitle}>Kick</span>
+          </Flex>
+        </CardTitle>
       </Card>
     </CardList>
   );

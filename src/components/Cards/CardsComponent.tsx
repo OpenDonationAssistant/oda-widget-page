@@ -69,7 +69,7 @@ export function CardTitle({
   cssClass?: string;
 }) {
   return (
-    <Flex className={`${classes.cardtitle} ${cssClass ?? ""}`}>{children}</Flex>
+    <div className={`${classes.cardtitle} ${cssClass ?? ""}`}>{children}</div>
   );
 }
 
