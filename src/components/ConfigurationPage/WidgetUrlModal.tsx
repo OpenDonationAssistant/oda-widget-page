@@ -1,5 +1,5 @@
 import { useRequest } from "ahooks";
-import { Flex, Input, QRCode } from "antd";
+import { Flex, QRCode } from "antd";
 import classes from "./WidgetUrlModal.module.css";
 import axios from "axios";
 import { Tokens, tokenRequest } from "../../pages/Login/Login";
@@ -13,8 +13,8 @@ import {
 } from "../Overlay/Overlay";
 import { BorderedIconButton } from "../IconButton/IconButton";
 import LinkIcon from "../../icons/LinkIcon";
-import CopyIcon from "../../icons/CopyIcon";
 import SubActionButton from "../Button/SubActionButton";
+import InputToCopy from "../InputToCopy/InputToCopy";
 import { log } from "../../logging";
 import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
@@ -37,10 +37,6 @@ async function getToken(): Promise<Tokens> {
   return await tokenRequest({
     refreshToken: localStorage.getItem("refresh-token") ?? "",
   });
-}
-
-function copyUrl(url: string) {
-  navigator.clipboard.writeText(url);
 }
 
 function openUrl(url: string) {
@@ -81,30 +77,24 @@ export const WidgetUrlModal = observer(
                 {data && (
                   <Flex vertical gap={20} className={`${classes.modal}`}>
                     <div>{t("widget-url-description")}</div>
-                    <Flex vertical gap={3}>
-                      <Input className={`${classes.url}`} value={data} />
-                      <Flex gap={3} justify="flex-end" className="full-width">
-                        <SubActionButton
-                          onClick={() => copyUrl(data)}
-                          icon={<CopyIcon />}
-                        >
-                          <span>{t("widget-url-copy")}</span>
-                        </SubActionButton>
-                        <SubActionButton
-                          onClick={() => openUrl(data)}
-                          icon={
-                            <span
-                              className="material-symbols-sharp"
-                              style={{ color: "var(--oda-color-950)" }}
-                            >
-                              open_in_new
-                            </span>
-                          }
-                        >
-                          <span>{t("common-open")}</span>
-                        </SubActionButton>
-                      </Flex>
-                    </Flex>
+                    <InputToCopy
+                      inputClassName={`${classes.url}`}
+                      value={data}
+                    >
+                      <SubActionButton
+                        onClick={() => openUrl(data)}
+                        icon={
+                          <span
+                            className="material-symbols-sharp"
+                            style={{ color: "var(--oda-color-950)" }}
+                          >
+                            open_in_new
+                          </span>
+                        }
+                      >
+                        <span>{t("common-open")}</span>
+                      </SubActionButton>
+                    </InputToCopy>
                     <div className={`${classes.qrcodedescription}`}>
                       {t("widget-url-qr-description")}
                     </div>

@@ -950,6 +950,8 @@
   "integration-youtube-handle-hint": "Укажите хэндл (handle) вашего YouTube-канала. Это часть URL вашего канала после <code>@</code>, например <code2>@MyChannel</code2>.<br/><br/>Хэндл будет использован для автоматического поиска вашего канала в YouTube.",
   "integration-youtube-handle-placeholder": "@handle канала",
   "integration-youtube-success": "YouTube-канал успешно подключён!",
+  "input-copy": "Скопировать",
+  "input-copy-success": "Скопировано",
   "label-animations": "Анимации",
   "label-border-help": "Рамка",
   "label-idle-animation": "Основная анимация",

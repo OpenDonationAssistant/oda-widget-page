@@ -13,11 +13,10 @@ import {
   WizardConfigurationStore,
 } from "../../components/Wizard/WizardComponent";
 import { makeAutoObservable, reaction } from "mobx";
-import { Flex, Input, Switch } from "antd";
+import { Flex, Switch } from "antd";
 import CloseIcon from "../../icons/CloseIcon";
 import { BorderedIconButton } from "../../components/IconButton/IconButton";
-import SubActionButton from "../../components/Button/SubActionButton";
-import CopyIcon from "../../icons/CopyIcon";
+import InputToCopy from "../../components/InputToCopy/InputToCopy";
 import classes from "./GamesSection.module.css";
 import { useTranslation } from "react-i18next";
 
@@ -65,12 +64,7 @@ const DonationListenerInstruction = observer(({}) => {
       <div className={`${classes.instructionline}`}>
         {t("integration-games-token-hint")}
       </div>
-      <Flex gap={3} className="full-width" vertical align="flex-end">
-        <Input className={`${classes.token}`} value={data} />
-        <SubActionButton onClick={() => navigator.clipboard.writeText(data)} icon={<CopyIcon />}>
-          <span>{t("integration-copy")}</span>
-        </SubActionButton>
-      </Flex>
+      <InputToCopy inputClassName={`${classes.token}`} value={data} />
     </Flex>
   );
 });

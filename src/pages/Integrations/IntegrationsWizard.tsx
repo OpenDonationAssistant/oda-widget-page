@@ -19,8 +19,7 @@ import { uuidv7 } from "uuidv7";
 import { useLoaderData } from "react-router";
 import { WidgetData } from "../../types/WidgetData";
 import { Trans, useTranslation } from "react-i18next";
-import SubActionButton from "../../components/Button/SubActionButton";
-import CopyIcon from "../../icons/CopyIcon";
+import InputToCopy from "../../components/InputToCopy/InputToCopy";
 import { paywallWebhookUrl } from "./paywallWebhook";
 
 export class IntegrationWizardStore {
@@ -287,7 +286,6 @@ export const AddDonatePayTokenComponent = observer(() => {
 export const PaywallWebhookComponent = observer(() => {
   const { t } = useTranslation();
   const context = useContext(IntegrationWizardStoreContext);
-  const [copied, setCopied] = useState(false);
   const url = paywallWebhookUrl(context.paywallTokenId);
 
   return (
@@ -302,25 +300,11 @@ export const PaywallWebhookComponent = observer(() => {
         <div className={`${classes.description}`}>
           {t("integration-paywall-webhook-description")}
         </div>
-        <Flex gap={3} vertical align="flex-end" className="full-width">
-          <Input
-            readOnly
-            aria-label={t("integration-paywall-webhook-title")}
-            className={`${classes.webhookurl}`}
-            value={url}
-          />
-          <SubActionButton
-            onClick={() => {
-              navigator.clipboard
-                .writeText(url)
-                .then(() => setCopied(true))
-                .catch(() => setCopied(false));
-            }}
-            icon={<CopyIcon />}
-          >
-            {t(copied ? "integration-copy-success" : "integration-copy")}
-          </SubActionButton>
-        </Flex>
+        <InputToCopy
+          ariaLabel={t("integration-paywall-webhook-title")}
+          inputClassName={`${classes.webhookurl}`}
+          value={url}
+        />
       </Flex>
     </Flex>
   );

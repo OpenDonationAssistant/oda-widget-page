@@ -950,6 +950,8 @@
   "integration-youtube-handle-hint": "Enter the handle of your YouTube channel. It is the part of your channel URL after <code>@</code>, for example <code2>@MyChannel</code2>.<br/><br/>The handle will be used to automatically find your channel on YouTube.",
   "integration-youtube-handle-placeholder": "@channel handle",
   "integration-youtube-success": "YouTube channel connected successfully!",
+  "input-copy": "Copy",
+  "input-copy-success": "Copied",
   "label-animations": "Animations",
   "label-border-help": "Border",
   "label-idle-animation": "Idle animation",

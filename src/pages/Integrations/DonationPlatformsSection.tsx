@@ -22,7 +22,6 @@ import { observer } from "mobx-react-lite";
 import { LightLabeledSwitchComponent } from "../../components/LabeledSwitch/LabeledSwitchComponent";
 import SecondaryButton from "../../components/Button/SecondaryButton";
 import PrimaryButton from "../../components/Button/PrimaryButton";
-import SubActionButton from "../../components/Button/SubActionButton";
 import classes from "./DonationPlatformsSection.module.css";
 import { toJS } from "mobx";
 import { deepEqual } from "../../utils";
@@ -30,7 +29,7 @@ import DonationAlertsIcon from "../../icons/DonationAlertsIcon";
 import DonateXIcon from "../../icons/DonateXIcon";
 import DonatePayIcon from "../../icons/DonatePayIcon";
 import WalletIcon from "../../icons/WalletIcon";
-import CopyIcon from "../../icons/CopyIcon";
+import InputToCopy from "../../components/InputToCopy/InputToCopy";
 import { useTranslation } from "react-i18next";
 import { paywallWebhookUrl } from "./paywallWebhook";
 
@@ -52,7 +51,6 @@ export const DonationPlatformsSection = observer(({}) => {
   const { t } = useTranslation();
   const [selection, setSelection] = useState<string>("");
   const [token, setToken] = useState<Token | null>(null);
-  const [paywallCopied, setPaywallCopied] = useState(false);
   const [originToken, setOriginToken] = useState<Token | null>(null);
   const { store: tokenStore } = useTokenStore();
   const parentModalState = useContext(ModalStateContext);
@@ -98,34 +96,11 @@ export const DonationPlatformsSection = observer(({}) => {
                     <div className={`${classes.comment}`}>
                       {t("integration-paywall-webhook-description")}
                     </div>
-                    <Flex
-                      gap={3}
-                      vertical
-                      align="flex-end"
-                      className="full-width"
-                    >
-                      <Input
-                        readOnly
-                        aria-label={t("integration-paywall-webhook-title")}
-                        className={`${classes.webhookurl}`}
-                        value={paywallWebhookUrl(token.id)}
-                      />
-                      <SubActionButton
-                        onClick={() => {
-                          navigator.clipboard
-                            .writeText(paywallWebhookUrl(token.id))
-                            .then(() => setPaywallCopied(true))
-                            .catch(() => setPaywallCopied(false));
-                        }}
-                        icon={<CopyIcon />}
-                      >
-                        {t(
-                          paywallCopied
-                            ? "integration-copy-success"
-                            : "integration-copy",
-                        )}
-                      </SubActionButton>
-                    </Flex>
+                    <InputToCopy
+                      ariaLabel={t("integration-paywall-webhook-title")}
+                      inputClassName={`${classes.webhookurl}`}
+                      value={paywallWebhookUrl(token.id)}
+                    />
                   </Flex>
                   <Flex vertical gap={6} className="full-width">
                     <div className={`${classes.webhooktitle}`}>
@@ -345,7 +320,6 @@ export const DonationPlatformsSection = observer(({}) => {
                   token.settings = {};
                 }
                 setToken(token);
-                setPaywallCopied(false);
                 setOriginToken(structuredClone(toJS(token)));
                 integrationSettingsDialogState.show = true;
               }}
