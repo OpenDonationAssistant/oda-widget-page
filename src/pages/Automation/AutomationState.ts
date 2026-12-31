@@ -127,12 +127,46 @@ export class AutomationState {
   private actions = new AutomationActionController();
   private triggers = new AutomationTriggerController();
   private _token: string;
+  private _baseline: string;
+  private _saving = false;
 
   constructor(token: string, load?: boolean) {
     console.log("Construction new AutomationState");
     makeAutoObservable(this);
     this._token = token;
+    this._baseline = this.snapshot();
     load && this.load();
+  }
+
+  private snapshot(): string {
+    return JSON.stringify({
+      rules: this.rules.map((rule) => ({
+        id: rule.id,
+        name: rule.name,
+        triggers: rule.triggers.map((trigger) => ({
+          id: trigger.id,
+          value: toJS(trigger.value),
+        })),
+        actions: rule.actions.map((action) => ({
+          id: action.id,
+          value: toJS(action.value),
+        })),
+      })),
+      variables: this.variables.map((variable) => ({
+        id: variable.id,
+        name: variable.name,
+        type: variable.type,
+        value: variable.value,
+      })),
+    });
+  }
+
+  public get hasChanges(): boolean {
+    return this.snapshot() !== this._baseline;
+  }
+
+  public get saving(): boolean {
+    return this._saving;
   }
 
   public load() {
@@ -183,6 +217,7 @@ export class AutomationState {
             id: variable.id,
           };
         }) ?? [];
+      this._baseline = this.snapshot();
     });
   }
 
@@ -243,36 +278,52 @@ export class AutomationState {
     return this._variables;
   }
 
-  public save() {
-    setAutomationState({
-      baseURL: process.env.REACT_APP_AUTOMATION_API_ENDPOINT,
-      headers: {
-        Authorization: `Bearer ${this._token}`,
-      },
-      body: {
-        rules: this.rules.map((rule) => {
-          return {
-            id: rule.id,
-            name: rule.name,
-            enabled: rule.enabled,
-            triggers: rule.triggers.map((trigger) => {
-              return { id: trigger.id ?? uuidv7(), value: toJS(trigger.value) };
-            }),
-            actions: rule.actions.map((action) => {
-              return { id: action.id ?? uuidv7(), value: toJS(action.value) };
-            }),
-          };
-        }),
-        variables: this.variables.map((variable) => {
-          return {
-            id: variable.id,
-            name: variable.name,
-            value: String(variable.value),
-            type: variable.type,
-          };
-        }),
-      },
-    });
+  public async save() {
+    if (this._saving) {
+      return;
+    }
+    this._saving = true;
+    try {
+      const response = await setAutomationState({
+        baseURL: process.env.REACT_APP_AUTOMATION_API_ENDPOINT,
+        headers: {
+          Authorization: `Bearer ${this._token}`,
+        },
+        body: {
+          rules: this.rules.map((rule) => {
+            return {
+              id: rule.id,
+              name: rule.name,
+              enabled: rule.enabled,
+              triggers: rule.triggers.map((trigger) => {
+                return {
+                  id: trigger.id ?? uuidv7(),
+                  value: toJS(trigger.value),
+                };
+              }),
+              actions: rule.actions.map((action) => {
+                return { id: action.id ?? uuidv7(), value: toJS(action.value) };
+              }),
+            };
+          }),
+          variables: this.variables.map((variable) => {
+            return {
+              id: variable.id,
+              name: variable.name,
+              value: String(variable.value),
+              type: variable.type,
+            };
+          }),
+        },
+      });
+      if (response.error) {
+        log.error(response.error, "failed to save automation state");
+        return;
+      }
+      this._baseline = this.snapshot();
+    } finally {
+      this._saving = false;
+    }
   }
 }
 

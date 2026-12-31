@@ -586,6 +586,14 @@ export const HistoryComponent = observer(
                 </Flex>
               )}
             <AddHistoryItemModal compact={!showHeader} />
+            <SubActionButton
+              icon={<span className="material-symbols-sharp">tune</span>}
+              onClick={() => {
+                modalState.show = true;
+              }}
+            >
+              Фильтры
+            </SubActionButton>
             {showHeader && onExport && (
               <SubActionButton
                 onClick={onExport}
@@ -596,14 +604,6 @@ export const HistoryComponent = observer(
                 {t("button-export")}
               </SubActionButton>
             )}
-            <SubActionButton
-              icon={<span className="material-symbols-sharp">tune</span>}
-              onClick={() => {
-                modalState.show = true;
-              }}
-            >
-              Фильтры
-            </SubActionButton>
           </Flex>
         </Flex>
         {!showHeader && <ConnectionErrorsPanel />}

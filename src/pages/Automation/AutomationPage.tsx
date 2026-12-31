@@ -15,7 +15,8 @@ import {
   DefaultWidgetStore,
   WidgetStoreContext,
 } from "../../stores/WidgetStore";
-import SecondaryButton from "../../components/Button/SecondaryButton";
+import PrimaryButton from "../../components/Button/PrimaryButton";
+import UtilityButton from "../../components/Button/UtilityButton";
 import SubActionButton from "../../components/Button/SubActionButton";
 import {
   ModalState,
@@ -213,15 +214,6 @@ const AutomationPage = observer(() => {
       <h1>{t("menu-automation")}</h1>
 
       <Tabs
-        tabBarExtraContent={
-          <SecondaryButton
-            onClick={() => {
-              state.save();
-            }}
-          >
-            {t("button-save")}
-          </SecondaryButton>
-        }
         type="card"
         items={[
           {
@@ -247,6 +239,25 @@ const AutomationPage = observer(() => {
           },
         ]}
       />
+      {state.hasChanges && (
+        <Flex gap={12} justify="flex-start" className={classes.buttons}>
+          <UtilityButton
+            onClick={() => {
+              state.load();
+            }}
+          >
+            {t("button-cancel")}
+          </UtilityButton>
+          <PrimaryButton
+            disabled={state.saving}
+            onClick={() => {
+              state.save();
+            }}
+          >
+            {t("button-save")}
+          </PrimaryButton>
+        </Flex>
+      )}
     </WidgetStoreContext.Provider>
   );
 });
